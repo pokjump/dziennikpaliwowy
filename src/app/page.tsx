@@ -71,6 +71,15 @@ export default function GaragePage() {
   const [vehicleToDelete, setVehicleToDelete] = useState<Vehicle | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [vehicleToEdit, setVehicleToEdit] = useState<Vehicle | null>(null);
+  const [editBrand, setEditBrand] = useState("");
+  const [editModel, setEditModel] = useState("");
+  const [editFuelType, setEditFuelType] = useState<FuelType>("benzyna");
+  const [editTankCapacity, setEditTankCapacity] = useState("");
+  const [editSecondaryTankCapacity, setEditSecondaryTankCapacity] = useState("");
+  const [editing, setEditing] = useState(false);
+
   const fetchVehicles = useCallback(async () => {
     try {
       const res = await fetch("/api/vehicles");
@@ -165,6 +174,39 @@ export default function GaragePage() {
     setTankCapacity("");
     setSecondaryTankCapacity("");
     setErrors({});
+  };
+
+  const openEditDialog = (vehicle: Vehicle) => {
+    setVehicleToEdit(vehicle);
+    setEditBrand(vehicle.brand);
+    setEditModel(vehicle.model);
+    setEditFuelType(vehicle.fuelType);
+    setEditTankCapacity(String(vehicle.tankCapacity));
+    setEditSecondaryTankCapacity(String(vehicle.secondaryTankCapacity || ""));
+    setEditDialogOpen(true);
+  };
+
+  const handleEditVehicle = async () => {
+    if (!vehicleToEdit) return;
+    setEditing(true);
+    try {
+      const res = await fetch(`/api/vehicles/${vehicleToEdit.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brand: editBrand.trim(),
+          model: editModel.trim(),
+          fuelType: editFuelType,
+          tankCapacity: parseFloat(editTankCapacity),
+          ...(editFuelType === "lpg" && editSecondaryTankCapacity ? { secondaryTankCapacity: parseFloat(editSecondaryTankCapacity) } : {}),
+        }),
+      });
+      if (!res.ok) { toast.error("Nie udało się edytować pojazdu."); return; }
+      toast.success("Pojazd zaktualizowany!");
+      setEditDialogOpen(false);
+      fetchVehicles();
+    } catch { toast.error("Błąd połączenia."); }
+    finally { setEditing(false); }
   };
 
   return (
@@ -356,6 +398,18 @@ export default function GaragePage() {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
+                        openEditDialog(vehicle);
+                      }}
+                      className="z-10 rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+                      title="Edytuj pojazd"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
                         openDeleteDialog(vehicle);
                       }}
                       className="z-10 rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
@@ -384,6 +438,55 @@ export default function GaragePage() {
           ))}
         </div>
       )}
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edytuj pojazd</DialogTitle>
+            <DialogDescription>Zmień dane pojazdu.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid gap-4 grid-cols-2">
+              <div className="space-y-1">
+                <Label>Marka</Label>
+                <Input value={editBrand} onChange={(e) => setEditBrand(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Model</Label>
+                <Input value={editModel} onChange={(e) => setEditModel(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Rodzaj paliwa</Label>
+              <Select value={editFuelType} onValueChange={(v) => setEditFuelType(v as FuelType)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="benzyna">⛽ Benzyna</SelectItem>
+                  <SelectItem value="diesel">🛢️ Diesel</SelectItem>
+                  <SelectItem value="lpg">🟢 LPG</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Pojemność zbiornika {editFuelType === "lpg" ? "LPG" : ""} (l)</Label>
+              <Input type="number" value={editTankCapacity} onChange={(e) => setEditTankCapacity(e.target.value)} />
+            </div>
+            {editFuelType === "lpg" && (
+              <div className="space-y-1">
+                <Label>Pojemność zbiornika benzyny (l)</Label>
+                <Input type="number" value={editSecondaryTankCapacity} onChange={(e) => setEditSecondaryTankCapacity(e.target.value)} />
+              </div>
+            )}
+          </div>
+          <DialogFooter className="flex gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={editing}>Anuluj</Button>
+            <Button onClick={handleEditVehicle} disabled={editing}
+              className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white">
+              {editing ? "Zapisywanie..." : "Zapisz zmiany"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

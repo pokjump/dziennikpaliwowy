@@ -46,8 +46,30 @@ export interface Trip {
   createdAt: string;
 }
 
+export interface FavoriteRoute {
+  id: string;
+  vehicleId: string;
+  name: string;
+  points: { address: string; coords: Coords }[];
+  createdAt: string;
+}
+
+export type ReminderType = "przegląd" | "wymiana_oleju" | "ubezpieczenie" | "rejestracja" | "inne";
+
+export interface Reminder {
+  id: string;
+  vehicleId: string;
+  type: ReminderType;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  createdAt: string;
+}
+
 export interface Database {
   vehicles: Vehicle[];
   fuelEntries: FuelEntry[];
   trips: Trip[];
+  favoriteRoutes: FavoriteRoute[];
+  reminders: Reminder[];
 }

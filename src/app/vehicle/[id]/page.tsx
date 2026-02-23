@@ -99,6 +99,30 @@ interface Trip {
     createdAt: string;
 }
 
+interface Reminder {
+    id: string;
+    vehicleId: string;
+    type: string;
+    title: string;
+    dueDate: string;
+    done: boolean;
+    createdAt: string;
+}
+
+interface FavoriteRoute {
+    id: string;
+    vehicleId: string;
+    name: string;
+    points: { address: string; coords: { lat: number; lng: number } }[];
+    createdAt: string;
+}
+
+interface FuelPrices {
+    benzyna95: number | null;
+    diesel: number | null;
+    lpg: number | null;
+}
+
 const FUEL_LABELS: Record<FuelType, string> = {
     benzyna: "Benzyna",
     diesel: "Diesel",
@@ -149,6 +173,26 @@ export default function VehiclePage({
     const [tripToDelete, setTripToDelete] = useState<Trip | null>(null);
     const [deletingTrip, setDeletingTrip] = useState(false);
 
+    const [editEntryDialogOpen, setEditEntryDialogOpen] = useState(false);
+    const [entryToEdit, setEntryToEdit] = useState<FuelEntry | null>(null);
+    const [editingEntry, setEditingEntry] = useState(false);
+    const [editEntryData, setEditEntryData] = useState({ date: "", odometer: "", liters: "", pricePerLiter: "", fullTank: true, fuelType: "benzyna" as FuelType });
+    const [deleteEntryDialogOpen, setDeleteEntryDialogOpen] = useState(false);
+    const [entryToDelete, setEntryToDelete] = useState<FuelEntry | null>(null);
+    const [deletingEntry, setDeletingEntry] = useState(false);
+
+    const [reminders, setReminders] = useState<Reminder[]>([]);
+    const [reminderTitle, setReminderTitle] = useState("");
+    const [reminderType, setReminderType] = useState("przegląd");
+    const [reminderDueDate, setReminderDueDate] = useState("");
+    const [submittingReminder, setSubmittingReminder] = useState(false);
+
+    const [favoriteRoutes, setFavoriteRoutes] = useState<FavoriteRoute[]>([]);
+    const [saveFavoriteDialogOpen, setSaveFavoriteDialogOpen] = useState(false);
+    const [favoriteName, setFavoriteName] = useState("");
+
+    const [fuelPrices, setFuelPrices] = useState<FuelPrices | null>(null);
+
     const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     const totalCost =
@@ -192,11 +236,30 @@ export default function VehiclePage({
         }
     }, [vehicleId]);
 
+    const fetchReminders = useCallback(async () => {
+        try {
+            const res = await fetch(`/api/reminders?vehicleId=${vehicleId}`);
+            const data = await res.json();
+            setReminders(data);
+        } catch {  }
+    }, [vehicleId]);
+
+    const fetchFavoriteRoutes = useCallback(async () => {
+        try {
+            const res = await fetch(`/api/favorite-routes?vehicleId=${vehicleId}`);
+            const data = await res.json();
+            setFavoriteRoutes(data);
+        } catch {  }
+    }, [vehicleId]);
+
     useEffect(() => {
         fetchVehicle();
         fetchEntries();
         fetchTrips();
-    }, [fetchVehicle, fetchEntries, fetchTrips]);
+        fetchReminders();
+        fetchFavoriteRoutes();
+        fetch("/api/fuel-prices").then(r => r.json()).then(d => setFuelPrices(d)).catch(() => { });
+    }, [fetchVehicle, fetchEntries, fetchTrips, fetchReminders, fetchFavoriteRoutes]);
 
     const validateForm = (): boolean => {
         const errors: Record<string, string> = {};
@@ -422,6 +485,140 @@ export default function VehiclePage({
         }
     };
 
+    const openEditEntryDialog = (entry: FuelEntry) => {
+        setEntryToEdit(entry);
+        setEditEntryData({
+            date: entry.date,
+            odometer: String(entry.odometer),
+            liters: String(entry.liters),
+            pricePerLiter: String(entry.pricePerLiter),
+            fullTank: entry.fullTank,
+            fuelType: entry.fuelType,
+        });
+        setEditEntryDialogOpen(true);
+    };
+
+    const handleEditEntry = async () => {
+        if (!entryToEdit) return;
+        setEditingEntry(true);
+        try {
+            const res = await fetch(`/api/fuel-entries/${entryToEdit.id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(editEntryData),
+            });
+            if (!res.ok) { toast.error("Nie udało się edytować wpisu."); return; }
+            toast.success("Wpis zaktualizowany!");
+            setEditEntryDialogOpen(false);
+            fetchEntries();
+        } catch { toast.error("Błąd połączenia."); }
+        finally { setEditingEntry(false); }
+    };
+
+    const openDeleteEntryDialog = (entry: FuelEntry) => {
+        setEntryToDelete(entry);
+        setDeleteEntryDialogOpen(true);
+    };
+
+    const handleDeleteEntry = async () => {
+        if (!entryToDelete) return;
+        setDeletingEntry(true);
+        try {
+            const res = await fetch(`/api/fuel-entries/${entryToDelete.id}`, { method: "DELETE" });
+            if (!res.ok) { toast.error("Nie udało się usunąć wpisu."); return; }
+            toast.success("Wpis usunięty.");
+            setDeleteEntryDialogOpen(false);
+            fetchEntries();
+        } catch { toast.error("Błąd połączenia."); }
+        finally { setDeletingEntry(false); }
+    };
+
+    const handleAddReminder = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!reminderTitle || !reminderDueDate) { toast.error("Tytuł i data są wymagane."); return; }
+        setSubmittingReminder(true);
+        try {
+            const res = await fetch("/api/reminders", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ vehicleId, type: reminderType, title: reminderTitle, dueDate: reminderDueDate }),
+            });
+            if (!res.ok) { toast.error("Nie udało się dodać przypomnienia."); return; }
+            toast.success("Przypomnienie dodane!");
+            setReminderTitle("");
+            setReminderDueDate("");
+            fetchReminders();
+        } catch { toast.error("Błąd połączenia."); }
+        finally { setSubmittingReminder(false); }
+    };
+
+    const handleToggleReminder = async (reminder: Reminder) => {
+        try {
+            await fetch(`/api/reminders/${reminder.id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ done: !reminder.done }),
+            });
+            fetchReminders();
+        } catch { toast.error("Błąd."); }
+    };
+
+    const handleDeleteReminder = async (id: string) => {
+        try {
+            await fetch(`/api/reminders/${id}`, { method: "DELETE" });
+            fetchReminders();
+        } catch { toast.error("Błąd."); }
+    };
+
+    const handleSaveFavoriteRoute = async () => {
+        if (!favoriteName.trim()) { toast.error("Nazwa jest wymagana."); return; }
+        const allSelected = tripPoints.every(p => p.selected);
+        if (!allSelected || tripPoints.length < 2) { toast.error("Wszystkie punkty muszą być wybrane."); return; }
+        try {
+            const res = await fetch("/api/favorite-routes", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    vehicleId,
+                    name: favoriteName,
+                    points: tripPoints.map(p => ({ address: p.address, coords: { lat: p.selected!.lat, lng: p.selected!.lng } })),
+                }),
+            });
+            if (!res.ok) { toast.error("Nie udało się zapisać trasy."); return; }
+            toast.success("Trasa zapisana!");
+            setSaveFavoriteDialogOpen(false);
+            setFavoriteName("");
+            fetchFavoriteRoutes();
+        } catch { toast.error("Błąd."); }
+    };
+
+    const loadFavoriteRoute = (route: FavoriteRoute) => {
+        setTripPoints(route.points.map(p => ({
+            address: p.address,
+            selected: { displayName: p.address, lat: p.coords.lat, lng: p.coords.lng },
+            suggestions: [],
+        })));
+        setRouteInfo(null);
+        toast.success(`Załadowano trasę: ${route.name}`);
+    };
+
+    const handleDeleteFavoriteRoute = async (id: string) => {
+        try {
+            await fetch(`/api/favorite-routes/${id}`, { method: "DELETE" });
+            fetchFavoriteRoutes();
+        } catch { toast.error("Błąd."); }
+    };
+
+    const autoFillPrice = () => {
+        if (!fuelPrices || !vehicle) return;
+        const fuelKey = entryFuelType === "benzyna" ? "benzyna95" : entryFuelType === "diesel" ? "diesel" : "lpg";
+        const price = fuelPrices[fuelKey];
+        if (price) {
+            setPricePerLiter(price.toFixed(2));
+            toast.success(`Ustawiono średnią cenę: ${price.toFixed(2)} zł/l`);
+        }
+    };
+
     const formatDuration = (min: number) => {
         const h = Math.floor(min / 60);
         const m = min % 60;
@@ -438,6 +635,22 @@ export default function VehiclePage({
         if (index === 0) return "🟢";
         if (index === total - 1) return "🔴";
         return "🔵";
+    };
+
+    const getReminderColor = (dueDate: string, done: boolean) => {
+        if (done) return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+        const days = Math.ceil((new Date(dueDate).getTime() - Date.now()) / 86400000);
+        if (days < 0) return "bg-red-500/10 text-red-400 border-red-500/20";
+        if (days <= 14) return "bg-amber-500/10 text-amber-400 border-amber-500/20";
+        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+    };
+
+    const REMINDER_TYPE_LABELS: Record<string, string> = {
+        "przegląd": "🔧 Przegląd",
+        "wymiana_oleju": "🛢️ Wymiana oleju",
+        "ubezpieczenie": "🛡️ Ubezpieczenie",
+        "rejestracja": "📋 Rejestracja",
+        "inne": "📝 Inne",
     };
 
     if (loading) {
@@ -476,9 +689,10 @@ export default function VehiclePage({
             </div>
 
             <Tabs defaultValue="fuel" className="space-y-4">
-                <TabsList className="grid w-full grid-cols-2">
+                <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="fuel" className="gap-1.5">⛽ Tankowania</TabsTrigger>
                     <TabsTrigger value="trips" className="gap-1.5">🗺️ Podróże</TabsTrigger>
+                    <TabsTrigger value="reminders" className="gap-1.5">🔔 Przypomnienia</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="fuel" className="space-y-6">
@@ -510,7 +724,15 @@ export default function VehiclePage({
                                         {formErrors.liters && <p className="text-sm text-destructive">{formErrors.liters}</p>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="pricePerLiter">Cena za litr (zł)</Label>
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="pricePerLiter">Cena za litr (zł)</Label>
+                                            {fuelPrices && (
+                                                <button type="button" onClick={autoFillPrice}
+                                                    className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors">
+                                                    📊 Średnia: {(() => { const k = entryFuelType === "benzyna" ? "benzyna95" : entryFuelType; return fuelPrices[k as keyof FuelPrices]?.toFixed(2) || "—"; })()} zł
+                                                </button>
+                                            )}
+                                        </div>
                                         <Input id="pricePerLiter" type="number" step="0.01" min="0" placeholder="np. 6.29" value={pricePerLiter}
                                             onChange={(e) => { setPricePerLiter(e.target.value); setFormErrors((p) => ({ ...p, pricePerLiter: "" })); }} />
                                         {formErrors.pricePerLiter && <p className="text-sm text-destructive">{formErrors.pricePerLiter}</p>}
@@ -574,6 +796,7 @@ export default function VehiclePage({
                                                 <TableHead className="text-right">L/100km</TableHead>
                                                 <TableHead className="text-center">Pełny</TableHead>
                                                 {isDualFuel && <TableHead className="text-center">Paliwo</TableHead>}
+                                                <TableHead className="text-center w-16"></TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -608,6 +831,18 @@ export default function VehiclePage({
                                                             </span>
                                                         </TableCell>
                                                     )}
+                                                    <TableCell className="text-center">
+                                                        <div className="flex items-center justify-center gap-1">
+                                                            <button type="button" onClick={() => openEditEntryDialog(entry)}
+                                                                className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors">
+                                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></svg>
+                                                            </button>
+                                                            <button type="button" onClick={() => openDeleteEntryDialog(entry)}
+                                                                className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
+                                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
+                                                            </button>
+                                                        </div>
+                                                    </TableCell>
                                                 </TableRow>
                                             ))}
                                         </TableBody>
@@ -633,6 +868,26 @@ export default function VehiclePage({
                                         onChange={(e) => setTripDate(e.target.value)} />
                                     {tripFormErrors.tripDate && <p className="text-sm text-destructive">{tripFormErrors.tripDate}</p>}
                                 </div>
+
+                                {favoriteRoutes.length > 0 && (
+                                    <div className="space-y-2">
+                                        <Label className="text-sm">⭐ Ulubione trasy</Label>
+                                        <div className="flex flex-wrap gap-2">
+                                            {favoriteRoutes.map((route) => (
+                                                <div key={route.id} className="group flex items-center gap-1">
+                                                    <button type="button" onClick={() => loadFavoriteRoute(route)}
+                                                        className="rounded-full px-3 py-1 text-xs bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors">
+                                                        {route.name}
+                                                    </button>
+                                                    <button type="button" onClick={() => handleDeleteFavoriteRoute(route.id)}
+                                                        className="rounded-full p-0.5 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-all">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div className="space-y-1">
                                     <Label className="text-sm">Trasa</Label>
@@ -719,6 +974,14 @@ export default function VehiclePage({
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M8 12h8" /><path d="M12 8v8" /></svg>
                                         Dodaj przystanek
                                     </button>
+
+                                    {routeInfo && tripPoints.every(p => p.selected) && (
+                                        <button type="button" onClick={() => setSaveFavoriteDialogOpen(true)}
+                                            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+                                            Zapisz jako ulubioną trasę
+                                        </button>
+                                    )}
                                 </div>
 
                                 {calculatingRoute && (
@@ -844,6 +1107,96 @@ export default function VehiclePage({
                         )}
                     </div>
                 </TabsContent>
+
+                <TabsContent value="reminders" className="space-y-6">
+                    <Card className="border-amber-500/20">
+                        <CardHeader className="pb-4">
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <span>🔔</span> Nowe przypomnienie
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={handleAddReminder} className="space-y-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="space-y-2">
+                                        <Label>Tytuł</Label>
+                                        <Input placeholder="np. Wymiana oleju" value={reminderTitle}
+                                            onChange={(e) => setReminderTitle(e.target.value)} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Termin</Label>
+                                        <Input type="date" value={reminderDueDate}
+                                            onChange={(e) => setReminderDueDate(e.target.value)} />
+                                    </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Typ</Label>
+                                    <Select value={reminderType} onValueChange={setReminderType}>
+                                        <SelectTrigger><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="przegląd">🔧 Przegląd</SelectItem>
+                                            <SelectItem value="wymiana_oleju">🛢️ Wymiana oleju</SelectItem>
+                                            <SelectItem value="ubezpieczenie">🛡️ Ubezpieczenie</SelectItem>
+                                            <SelectItem value="rejestracja">📋 Rejestracja</SelectItem>
+                                            <SelectItem value="inne">📝 Inne</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <Button type="submit" disabled={submittingReminder}
+                                    className="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg">
+                                    {submittingReminder ? "Dodawanie..." : "Dodaj przypomnienie"}
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
+
+                    <div className="space-y-3">
+                        <h2 className="text-lg font-semibold tracking-tight">Przypomnienia</h2>
+                        {reminders.length === 0 ? (
+                            <Card className="border-dashed">
+                                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                                    <span className="text-4xl mb-3">🔔</span>
+                                    <h3 className="font-semibold">Brak przypomnień</h3>
+                                    <p className="text-sm text-muted-foreground mt-1">Dodaj przypomnienie, aby nie zapomnieć o ważnych terminach.</p>
+                                </CardContent>
+                            </Card>
+                        ) : (
+                            <div className="space-y-2">
+                                {reminders.map((reminder) => {
+                                    const colorClass = getReminderColor(reminder.dueDate, reminder.done);
+                                    const daysLeft = Math.ceil((new Date(reminder.dueDate).getTime() - Date.now()) / 86400000);
+                                    return (
+                                        <Card key={reminder.id} className={`border ${colorClass}`}>
+                                            <CardContent className="p-3 flex items-center gap-3">
+                                                <button type="button" onClick={() => handleToggleReminder(reminder)}
+                                                    className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${reminder.done ? "bg-emerald-500 border-emerald-500 text-white" : "border-current"}`}>
+                                                    {reminder.done && <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
+                                                </button>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className={`text-sm font-medium ${reminder.done ? "line-through opacity-60" : ""}`}>
+                                                        {REMINDER_TYPE_LABELS[reminder.type] || reminder.type} — {reminder.title}
+                                                    </p>
+                                                    <p className="text-xs mt-0.5">
+                                                        {new Date(reminder.dueDate).toLocaleDateString("pl-PL")}
+                                                        {!reminder.done && (
+                                                            <span className="ml-1">
+                                                                {daysLeft < 0 ? `(${Math.abs(daysLeft)} dni po terminie!)` : daysLeft === 0 ? "(dziś!)" : `(za ${daysLeft} dni)`}
+                                                            </span>
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <button type="button" onClick={() => handleDeleteReminder(reminder.id)}
+                                                    className="flex-shrink-0 rounded p-1 hover:text-destructive hover:bg-destructive/10 transition-colors">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
+                                                </button>
+                                            </CardContent>
+                                        </Card>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </TabsContent>
             </Tabs>
 
             <Dialog open={deleteTripDialogOpen} onOpenChange={setDeleteTripDialogOpen}>
@@ -856,6 +1209,86 @@ export default function VehiclePage({
                         <Button variant="outline" onClick={() => setDeleteTripDialogOpen(false)} disabled={deletingTrip}>Anuluj</Button>
                         <Button variant="destructive" onClick={handleDeleteTrip} disabled={deletingTrip}>
                             {deletingTrip ? "Usuwanie..." : "Usuń podróż"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={editEntryDialogOpen} onOpenChange={setEditEntryDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Edytuj tankowanie</DialogTitle>
+                        <DialogDescription>Zmień dane tego wpisu.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                        <div className="grid gap-4 grid-cols-2">
+                            <div className="space-y-1">
+                                <Label>Data</Label>
+                                <Input type="date" value={editEntryData.date}
+                                    onChange={(e) => setEditEntryData(p => ({ ...p, date: e.target.value }))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label>Przebieg (km)</Label>
+                                <Input type="number" value={editEntryData.odometer}
+                                    onChange={(e) => setEditEntryData(p => ({ ...p, odometer: e.target.value }))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label>Litry</Label>
+                                <Input type="number" step="0.01" value={editEntryData.liters}
+                                    onChange={(e) => setEditEntryData(p => ({ ...p, liters: e.target.value }))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label>Cena/l (zł)</Label>
+                                <Input type="number" step="0.01" value={editEntryData.pricePerLiter}
+                                    onChange={(e) => setEditEntryData(p => ({ ...p, pricePerLiter: e.target.value }))} />
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Checkbox checked={editEntryData.fullTank} onCheckedChange={(c) => setEditEntryData(p => ({ ...p, fullTank: c === true }))} />
+                            <Label>Do pełna</Label>
+                        </div>
+                    </div>
+                    <DialogFooter className="flex gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setEditEntryDialogOpen(false)} disabled={editingEntry}>Anuluj</Button>
+                        <Button onClick={handleEditEntry} disabled={editingEntry}
+                            className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white">
+                            {editingEntry ? "Zapisywanie..." : "Zapisz zmiany"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={deleteEntryDialogOpen} onOpenChange={setDeleteEntryDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Usunąć tankowanie?</DialogTitle>
+                        <DialogDescription>Czy na pewno chcesz usunąć ten wpis? Tej operacji nie można cofnąć.</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="flex gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setDeleteEntryDialogOpen(false)} disabled={deletingEntry}>Anuluj</Button>
+                        <Button variant="destructive" onClick={handleDeleteEntry} disabled={deletingEntry}>
+                            {deletingEntry ? "Usuwanie..." : "Usuń wpis"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={saveFavoriteDialogOpen} onOpenChange={setSaveFavoriteDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>⭐ Zapisz trasę jako ulubioną</DialogTitle>
+                        <DialogDescription>Nadaj nazwę tej trasie, aby szybko ją załadować następnym razem.</DialogDescription>
+                    </DialogHeader>
+                    <div className="py-2">
+                        <Label>Nazwa trasy</Label>
+                        <Input className="mt-1" placeholder="np. Dom → Praca" value={favoriteName}
+                            onChange={(e) => setFavoriteName(e.target.value)} />
+                    </div>
+                    <DialogFooter className="flex gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setSaveFavoriteDialogOpen(false)}>Anuluj</Button>
+                        <Button onClick={handleSaveFavoriteRoute}
+                            className="bg-gradient-to-r from-amber-500 to-orange-500 text-white">
+                            Zapisz
                         </Button>
                     </DialogFooter>
                 </DialogContent>

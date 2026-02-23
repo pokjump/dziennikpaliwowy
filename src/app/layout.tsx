@@ -13,6 +13,20 @@ export const metadata: Metadata = {
   title: "Dzienniczek Paliwowy",
   description:
     "Śledź wydatki na paliwo i monitoruj spalanie swoich pojazdów.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Paliwo",
+  },
+  icons: {
+    icon: "/icon-192.svg",
+    apple: "/icon-192.svg",
+  },
+};
+
+export const viewport = {
+  themeColor: "#10b981",
 };
 
 export default function RootLayout({
@@ -31,6 +45,14 @@ export default function RootLayout({
                 Dzienniczek Paliwowy
               </span>
             </Link>
+            <nav className="ml-auto flex items-center gap-1">
+              <Link href="/" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors">
+                🚗 Garaż
+              </Link>
+              <Link href="/dashboard" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors">
+                📊 Dashboard
+              </Link>
+            </nav>
           </div>
         </header>
         <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
