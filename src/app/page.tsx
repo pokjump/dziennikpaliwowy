@@ -39,6 +39,7 @@ interface Vehicle {
   fuelType: FuelType;
   tankCapacity: number;
   secondaryFuelType: "benzyna" | null;
+  secondaryTankCapacity: number | null;
   createdAt: string;
 }
 
@@ -62,8 +63,9 @@ export default function GaragePage() {
   const [model, setModel] = useState("");
   const [fuelType, setFuelType] = useState<FuelType>("benzyna");
   const [tankCapacity, setTankCapacity] = useState("");
+  const [secondaryTankCapacity, setSecondaryTankCapacity] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{ brand?: string; model?: string; tankCapacity?: string }>({});
+  const [errors, setErrors] = useState<{ brand?: string; model?: string; tankCapacity?: string; secondaryTankCapacity?: string }>({});
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [vehicleToDelete, setVehicleToDelete] = useState<Vehicle | null>(null);
@@ -86,10 +88,11 @@ export default function GaragePage() {
   }, [fetchVehicles]);
 
   const handleAddVehicle = async () => {
-    const newErrors: { brand?: string; model?: string; tankCapacity?: string } = {};
+    const newErrors: { brand?: string; model?: string; tankCapacity?: string; secondaryTankCapacity?: string } = {};
     if (!brand.trim()) newErrors.brand = "Marka jest wymagana.";
     if (!model.trim()) newErrors.model = "Model jest wymagany.";
     if (!tankCapacity || parseFloat(tankCapacity) <= 0) newErrors.tankCapacity = "Pojemność zbiornika musi być większa od 0.";
+    if (fuelType === "lpg" && (!secondaryTankCapacity || parseFloat(secondaryTankCapacity) <= 0)) newErrors.secondaryTankCapacity = "Pojemność zbiornika benzyny musi być większa od 0.";
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
@@ -103,6 +106,7 @@ export default function GaragePage() {
           model: model.trim(),
           fuelType,
           tankCapacity: parseFloat(tankCapacity),
+          ...(fuelType === "lpg" ? { secondaryTankCapacity: parseFloat(secondaryTankCapacity) } : {}),
         }),
       });
 
@@ -117,6 +121,7 @@ export default function GaragePage() {
       setModel("");
       setFuelType("benzyna");
       setTankCapacity("");
+      setSecondaryTankCapacity("");
       setErrors({});
       setDialogOpen(false);
       fetchVehicles();
@@ -158,6 +163,7 @@ export default function GaragePage() {
     setModel("");
     setFuelType("benzyna");
     setTankCapacity("");
+    setSecondaryTankCapacity("");
     setErrors({});
   };
 
@@ -230,7 +236,7 @@ export default function GaragePage() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="tankCapacity">Pojemność zbiornika (l)</Label>
+                <Label htmlFor="tankCapacity">Pojemność zbiornika {fuelType === "lpg" ? "LPG" : ""} (l)</Label>
                 <Input
                   id="tankCapacity"
                   type="number"
@@ -244,6 +250,23 @@ export default function GaragePage() {
                   <p className="text-sm text-destructive">{errors.tankCapacity}</p>
                 )}
               </div>
+              {fuelType === "lpg" && (
+                <div className="space-y-2">
+                  <Label htmlFor="secondaryTankCapacity">Pojemność zbiornika benzyny (l)</Label>
+                  <Input
+                    id="secondaryTankCapacity"
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder="np. 45"
+                    value={secondaryTankCapacity}
+                    onChange={(e) => { setSecondaryTankCapacity(e.target.value); setErrors((prev) => ({ ...prev, secondaryTankCapacity: undefined })); }}
+                  />
+                  {errors.secondaryTankCapacity && (
+                    <p className="text-sm text-destructive">{errors.secondaryTankCapacity}</p>
+                  )}
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button

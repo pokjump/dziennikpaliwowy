@@ -19,7 +19,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { brand, model, fuelType, tankCapacity } = body;
+        const { brand, model, fuelType, tankCapacity, secondaryTankCapacity } = body;
 
         if (!brand || !model) {
             return NextResponse.json(
@@ -44,6 +44,17 @@ export async function POST(request: Request) {
             );
         }
 
+        let secondaryTankCap: number | null = null;
+        if (fuelType === "lpg") {
+            secondaryTankCap = Number(secondaryTankCapacity);
+            if (!secondaryTankCapacity || isNaN(secondaryTankCap) || secondaryTankCap <= 0) {
+                return NextResponse.json(
+                    { error: "Pojemność zbiornika benzyny musi być liczbą większą od 0." },
+                    { status: 400 }
+                );
+            }
+        }
+
         const db = await readDbAsync();
         const vehicle = {
             id: crypto.randomUUID(),
@@ -52,6 +63,7 @@ export async function POST(request: Request) {
             fuelType,
             tankCapacity: tankCap,
             secondaryFuelType: fuelType === "lpg" ? "benzyna" as const : null,
+            secondaryTankCapacity: secondaryTankCap,
             createdAt: new Date().toISOString(),
         };
 

@@ -7,6 +7,7 @@ export interface Vehicle {
   fuelType: FuelType;
   tankCapacity: number;
   secondaryFuelType: "benzyna" | null;
+  secondaryTankCapacity: number | null;
   createdAt: string;
 }
 
