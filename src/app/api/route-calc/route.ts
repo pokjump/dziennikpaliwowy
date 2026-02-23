@@ -1,29 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
-    const start = request.nextUrl.searchParams.get("start");
-    const end = request.nextUrl.searchParams.get("end");
+    const points = request.nextUrl.searchParams.get("points");
 
-    if (!start || !end) {
+    if (!points) {
         return NextResponse.json(
-            { error: "Parametry start i end są wymagane (format: lat,lng)." },
+            { error: "Parametr points jest wymagany (format: lat,lng;lat,lng;...). Minimum 2 punkty." },
             { status: 400 }
         );
     }
 
-    const [startLat, startLng] = start.split(",").map(Number);
-    const [endLat, endLng] = end.split(",").map(Number);
+    const coords = points.split(";").map((p) => {
+        const [lat, lng] = p.split(",").map(Number);
+        return { lat, lng };
+    });
 
-    if ([startLat, startLng, endLat, endLng].some(isNaN)) {
+    if (coords.length < 2 || coords.some((c) => isNaN(c.lat) || isNaN(c.lng))) {
         return NextResponse.json(
-            { error: "Nieprawidłowy format współrzędnych." },
+            { error: "Nieprawidłowy format współrzędnych. Wymagane minimum 2 punkty." },
             { status: 400 }
         );
     }
 
     try {
+        const osrmCoords = coords.map((c) => `${c.lng},${c.lat}`).join(";");
         const res = await fetch(
-            `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=polyline`,
+            `https://router.project-osrm.org/route/v1/driving/${osrmCoords}?overview=full&geometries=polyline`,
             {
                 headers: {
                     "User-Agent": "DzienniczekPaliwowy/1.0",

@@ -45,6 +45,7 @@ function decodePolyline(encoded: string): [number, number][] {
 interface TripMapProps {
     startCoords: { lat: number; lng: number };
     endCoords: { lat: number; lng: number };
+    waypoints?: { lat: number; lng: number }[];
     routeGeometry?: string;
     height?: string;
 }
@@ -52,6 +53,7 @@ interface TripMapProps {
 export default function TripMap({
     startCoords,
     endCoords,
+    waypoints,
     routeGeometry,
     height = "300px",
 }: TripMapProps) {
@@ -92,8 +94,21 @@ export default function TripMap({
             className: "",
         });
 
+        const waypointIcon = L.divIcon({
+            html: '<div style="background:#3b82f6;width:12px;height:12px;border-radius:50%;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.4)"></div>',
+            iconSize: [12, 12],
+            iconAnchor: [6, 6],
+            className: "",
+        });
+
         L.marker([startCoords.lat, startCoords.lng], { icon: startIcon }).addTo(map);
         L.marker([endCoords.lat, endCoords.lng], { icon: endIcon }).addTo(map);
+
+        if (waypoints && waypoints.length > 0) {
+            waypoints.forEach((wp) => {
+                L.marker([wp.lat, wp.lng], { icon: waypointIcon }).addTo(map);
+            });
+        }
 
         if (routeGeometry) {
             const routePoints = decodePolyline(routeGeometry);
@@ -104,10 +119,14 @@ export default function TripMap({
             }).addTo(map);
             map.fitBounds(polyline.getBounds(), { padding: [30, 30] });
         } else {
-            const bounds = L.latLngBounds(
+            const allPoints: L.LatLngExpression[] = [
                 [startCoords.lat, startCoords.lng],
-                [endCoords.lat, endCoords.lng]
-            );
+                [endCoords.lat, endCoords.lng],
+            ];
+            if (waypoints) {
+                waypoints.forEach((wp) => allPoints.push([wp.lat, wp.lng]));
+            }
+            const bounds = L.latLngBounds(allPoints);
             map.fitBounds(bounds, { padding: [30, 30] });
         }
 
@@ -117,7 +136,7 @@ export default function TripMap({
                 mapInstanceRef.current = null;
             }
         };
-    }, [startCoords, endCoords, routeGeometry]);
+    }, [startCoords, endCoords, waypoints, routeGeometry]);
 
     return (
         <div

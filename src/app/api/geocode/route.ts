@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
 
     try {
         const res = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`,
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=8&addressdetails=1&countrycodes=pl&dedupe=1`,
             {
                 headers: {
                     "User-Agent": "DzienniczekPaliwowy/1.0",

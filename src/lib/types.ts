@@ -38,6 +38,7 @@ export interface Trip {
   endAddress: string;
   startCoords: Coords;
   endCoords: Coords;
+  waypoints: { address: string; coords: Coords }[];
   distanceKm: number;
   durationMin: number;
   estimatedFuelCost: number | null;

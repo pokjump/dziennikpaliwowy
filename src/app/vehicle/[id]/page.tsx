@@ -71,6 +71,18 @@ interface FuelEntry {
     createdAt: string;
 }
 
+interface GeoResult {
+    displayName: string;
+    lat: number;
+    lng: number;
+}
+
+interface TripPoint {
+    address: string;
+    selected: GeoResult | null;
+    suggestions: GeoResult[];
+}
+
 interface Trip {
     id: string;
     vehicleId: string;
@@ -79,17 +91,12 @@ interface Trip {
     endAddress: string;
     startCoords: { lat: number; lng: number };
     endCoords: { lat: number; lng: number };
+    waypoints: { address: string; coords: { lat: number; lng: number } }[];
     distanceKm: number;
     durationMin: number;
     estimatedFuelCost: number | null;
     routeGeometry: string;
     createdAt: string;
-}
-
-interface GeoResult {
-    displayName: string;
-    lat: number;
-    lng: number;
 }
 
 const FUEL_LABELS: Record<FuelType, string> = {
@@ -127,17 +134,16 @@ export default function VehiclePage({
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
     const [tripDate, setTripDate] = useState(new Date().toISOString().split("T")[0]);
-    const [startAddress, setStartAddress] = useState("");
-    const [endAddress, setEndAddress] = useState("");
-    const [startSuggestions, setStartSuggestions] = useState<GeoResult[]>([]);
-    const [endSuggestions, setEndSuggestions] = useState<GeoResult[]>([]);
-    const [selectedStart, setSelectedStart] = useState<GeoResult | null>(null);
-    const [selectedEnd, setSelectedEnd] = useState<GeoResult | null>(null);
+    const [tripPoints, setTripPoints] = useState<TripPoint[]>([
+        { address: "", selected: null, suggestions: [] },
+        { address: "", selected: null, suggestions: [] },
+    ]);
     const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMin: number; geometry: string } | null>(null);
     const [calculatingRoute, setCalculatingRoute] = useState(false);
     const [submittingTrip, setSubmittingTrip] = useState(false);
     const [tripFormErrors, setTripFormErrors] = useState<Record<string, string>>({});
     const [expandedTrip, setExpandedTrip] = useState<string | null>(null);
+    const [activeSuggestionIndex, setActiveSuggestionIndex] = useState<number | null>(null);
 
     const [deleteTripDialogOpen, setDeleteTripDialogOpen] = useState(false);
     const [tripToDelete, setTripToDelete] = useState<Trip | null>(null);
@@ -158,9 +164,7 @@ export default function VehiclePage({
             const vehicles: Vehicle[] = await res.json();
             const found = vehicles.find((v) => v.id === vehicleId);
             setVehicle(found || null);
-            if (found) {
-                setEntryFuelType(found.fuelType);
-            }
+            if (found) setEntryFuelType(found.fuelType);
         } catch {
             toast.error("Nie udało się pobrać danych pojazdu.");
         }
@@ -197,12 +201,9 @@ export default function VehiclePage({
     const validateForm = (): boolean => {
         const errors: Record<string, string> = {};
         if (!date) errors.date = "Data jest wymagana.";
-        if (!odometer || parseFloat(odometer) <= 0)
-            errors.odometer = "Stan licznika musi być większy od 0.";
-        if (!liters || parseFloat(liters) <= 0)
-            errors.liters = "Ilość litrów musi być większa od 0.";
-        if (!pricePerLiter || parseFloat(pricePerLiter) <= 0)
-            errors.pricePerLiter = "Cena za litr musi być większa od 0.";
+        if (!odometer || parseFloat(odometer) <= 0) errors.odometer = "Stan licznika musi być większy od 0.";
+        if (!liters || parseFloat(liters) <= 0) errors.liters = "Ilość litrów musi być większa od 0.";
+        if (!pricePerLiter || parseFloat(pricePerLiter) <= 0) errors.pricePerLiter = "Cena za litr musi być większa od 0.";
         setFormErrors(errors);
         return Object.keys(errors).length === 0;
     };
@@ -248,11 +249,10 @@ export default function VehiclePage({
         }
     };
 
-    const searchAddress = async (query: string, type: "start" | "end") => {
+    const searchAddress = async (query: string, pointIndex: number) => {
         if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
         if (query.length < 3) {
-            if (type === "start") setStartSuggestions([]);
-            else setEndSuggestions([]);
+            updatePoint(pointIndex, { suggestions: [] });
             return;
         }
 
@@ -260,37 +260,60 @@ export default function VehiclePage({
             try {
                 const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
                 const data = await res.json();
-                if (type === "start") setStartSuggestions(data);
-                else setEndSuggestions(data);
+                updatePoint(pointIndex, { suggestions: data });
+                setActiveSuggestionIndex(pointIndex);
             } catch {
             }
-        }, 400);
+        }, 300);
     };
 
-    const selectAddress = (result: GeoResult, type: "start" | "end") => {
-        if (type === "start") {
-            setStartAddress(result.displayName);
-            setSelectedStart(result);
-            setStartSuggestions([]);
-        } else {
-            setEndAddress(result.displayName);
-            setSelectedEnd(result);
-            setEndSuggestions([]);
-        }
+    const updatePoint = (index: number, updates: Partial<TripPoint>) => {
+        setTripPoints((prev) => {
+            const copy = [...prev];
+            copy[index] = { ...copy[index], ...updates };
+            return copy;
+        });
     };
 
-    const calculateRoute = async () => {
-        if (!selectedStart || !selectedEnd) {
-            toast.error("Wybierz adres początkowy i końcowy z listy sugestii.");
-            return;
-        }
+    const selectAddress = (result: GeoResult, pointIndex: number) => {
+        updatePoint(pointIndex, {
+            address: result.displayName,
+            selected: result,
+            suggestions: [],
+        });
+        setActiveSuggestionIndex(null);
+        setRouteInfo(null);
+    };
+
+    const addWaypoint = () => {
+        setTripPoints((prev) => {
+            const copy = [...prev];
+            copy.splice(copy.length - 1, 0, { address: "", selected: null, suggestions: [] });
+            return copy;
+        });
+        setRouteInfo(null);
+    };
+
+    const removeWaypoint = (index: number) => {
+        setTripPoints((prev) => {
+            const copy = [...prev];
+            copy.splice(index, 1);
+            return copy;
+        });
+        setRouteInfo(null);
+    };
+
+    const calculateRoute = useCallback(async () => {
+        const allSelected = tripPoints.every((p) => p.selected !== null);
+        if (!allSelected || tripPoints.length < 2) return;
 
         setCalculatingRoute(true);
         setRouteInfo(null);
         try {
-            const res = await fetch(
-                `/api/route-calc?start=${selectedStart.lat},${selectedStart.lng}&end=${selectedEnd.lat},${selectedEnd.lng}`
-            );
+            const pointsStr = tripPoints
+                .map((p) => `${p.selected!.lat},${p.selected!.lng}`)
+                .join(";");
+            const res = await fetch(`/api/route-calc?points=${pointsStr}`);
             const data = await res.json();
             if (!res.ok) {
                 toast.error(data.error || "Nie udało się obliczyć trasy.");
@@ -302,24 +325,34 @@ export default function VehiclePage({
         } finally {
             setCalculatingRoute(false);
         }
-    };
+    }, [tripPoints]);
 
     useEffect(() => {
-        if (selectedStart && selectedEnd) {
+        const allSelected = tripPoints.every((p) => p.selected !== null);
+        if (allSelected && tripPoints.length >= 2) {
             calculateRoute();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedStart, selectedEnd]);
+    }, [tripPoints.map((p) => p.selected).join(",")]);
 
     const handleSubmitTrip = async (e: React.FormEvent) => {
         e.preventDefault();
         const errors: Record<string, string> = {};
         if (!tripDate) errors.tripDate = "Data jest wymagana.";
-        if (!selectedStart) errors.startAddress = "Wybierz adres początkowy z sugestii.";
-        if (!selectedEnd) errors.endAddress = "Wybierz adres końcowy z sugestii.";
+        tripPoints.forEach((p, i) => {
+            if (!p.selected) {
+                if (i === 0) errors.point0 = "Wybierz adres startowy z sugestii.";
+                else if (i === tripPoints.length - 1) errors[`point${i}`] = "Wybierz adres docelowy z sugestii.";
+                else errors[`point${i}`] = "Wybierz adres przystanku z sugestii.";
+            }
+        });
         if (!routeInfo) errors.route = "Oblicz trasę przed dodaniem podróży.";
         setTripFormErrors(errors);
         if (Object.keys(errors).length > 0) return;
+
+        const startPoint = tripPoints[0];
+        const endPoint = tripPoints[tripPoints.length - 1];
+        const waypointsList = tripPoints.slice(1, -1);
 
         setSubmittingTrip(true);
         try {
@@ -329,10 +362,14 @@ export default function VehiclePage({
                 body: JSON.stringify({
                     vehicleId,
                     date: tripDate,
-                    startAddress: startAddress,
-                    endAddress: endAddress,
-                    startCoords: { lat: selectedStart!.lat, lng: selectedStart!.lng },
-                    endCoords: { lat: selectedEnd!.lat, lng: selectedEnd!.lng },
+                    startAddress: startPoint.address,
+                    endAddress: endPoint.address,
+                    startCoords: { lat: startPoint.selected!.lat, lng: startPoint.selected!.lng },
+                    endCoords: { lat: endPoint.selected!.lat, lng: endPoint.selected!.lng },
+                    waypoints: waypointsList.map((wp) => ({
+                        address: wp.address,
+                        coords: { lat: wp.selected!.lat, lng: wp.selected!.lng },
+                    })),
                     distanceKm: routeInfo!.distanceKm,
                     durationMin: routeInfo!.durationMin,
                     routeGeometry: routeInfo!.geometry,
@@ -346,10 +383,10 @@ export default function VehiclePage({
             }
 
             toast.success("Podróż została dodana!");
-            setStartAddress("");
-            setEndAddress("");
-            setSelectedStart(null);
-            setSelectedEnd(null);
+            setTripPoints([
+                { address: "", selected: null, suggestions: [] },
+                { address: "", selected: null, suggestions: [] },
+            ]);
             setRouteInfo(null);
             setTripFormErrors({});
             fetchTrips();
@@ -391,6 +428,18 @@ export default function VehiclePage({
         return h > 0 ? `${h}h ${m}min` : `${m}min`;
     };
 
+    const getPointLabel = (index: number, total: number): string => {
+        if (index === 0) return "Skąd";
+        if (index === total - 1) return "Dokąd";
+        return `Przystanek ${index}`;
+    };
+
+    const getPointIcon = (index: number, total: number): string => {
+        if (index === 0) return "🟢";
+        if (index === total - 1) return "🔴";
+        return "🔵";
+    };
+
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
@@ -404,9 +453,7 @@ export default function VehiclePage({
             <div className="flex flex-col items-center justify-center py-20 text-center">
                 <span className="text-5xl mb-4">🚫</span>
                 <h2 className="text-xl font-semibold">Pojazd nie znaleziony</h2>
-                <p className="text-muted-foreground mt-2">
-                    Ten pojazd nie istnieje lub został usunięty.
-                </p>
+                <p className="text-muted-foreground mt-2">Ten pojazd nie istnieje lub został usunięty.</p>
                 <Link href="/">
                     <Button variant="outline" className="mt-4">← Wróć do garażu</Button>
                 </Link>
@@ -423,12 +470,8 @@ export default function VehiclePage({
                     </Button>
                 </Link>
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        {vehicle.brand} {vehicle.model}
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
-                        Tankowania i podróże
-                    </p>
+                    <h1 className="text-2xl font-bold tracking-tight">{vehicle.brand} {vehicle.model}</h1>
+                    <p className="text-sm text-muted-foreground">Tankowania i podróże</p>
                 </div>
             </div>
 
@@ -475,18 +518,10 @@ export default function VehiclePage({
                                 </div>
 
                                 <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-                                    <Checkbox
-                                        id="fullTank"
-                                        checked={fullTank}
-                                        onCheckedChange={(checked) => setFullTank(checked)}
-                                    />
+                                    <Checkbox id="fullTank" checked={fullTank} onCheckedChange={(checked) => setFullTank(checked)} />
                                     <div>
-                                        <Label htmlFor="fullTank" className="cursor-pointer font-medium">
-                                            Tankowanie do pełna
-                                        </Label>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                            Zaznacz, jeśli zbiornik został zatankowany do pełna — umożliwi to dokładne obliczenie spalania.
-                                        </p>
+                                        <Label htmlFor="fullTank" className="cursor-pointer font-medium">Tankowanie do pełna</Label>
+                                        <p className="text-xs text-muted-foreground mt-0.5">Zaznacz, jeśli zbiornik został zatankowany do pełna — umożliwi to dokładne obliczenie spalania.</p>
                                     </div>
                                 </div>
 
@@ -494,9 +529,7 @@ export default function VehiclePage({
                                     <div className="space-y-2">
                                         <Label>Rodzaj paliwa (to tankowanie)</Label>
                                         <Select value={entryFuelType} onValueChange={(v) => setEntryFuelType(v as FuelType)}>
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
+                                            <SelectTrigger><SelectValue /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="lpg">🟢 LPG</SelectItem>
                                                 <SelectItem value="benzyna">⛽ Benzyna</SelectItem>
@@ -546,9 +579,7 @@ export default function VehiclePage({
                                         <TableBody>
                                             {entries.map((entry) => (
                                                 <TableRow key={entry.id}>
-                                                    <TableCell className="font-medium whitespace-nowrap">
-                                                        {new Date(entry.date).toLocaleDateString("pl-PL")}
-                                                    </TableCell>
+                                                    <TableCell className="font-medium whitespace-nowrap">{new Date(entry.date).toLocaleDateString("pl-PL")}</TableCell>
                                                     <TableCell className="text-right tabular-nums">{entry.odometer.toLocaleString("pl-PL")} km</TableCell>
                                                     <TableCell className="text-right tabular-nums">{entry.liters.toFixed(2)} l</TableCell>
                                                     <TableCell className="text-right tabular-nums">{entry.pricePerLiter.toFixed(2)} zł</TableCell>
@@ -603,50 +634,85 @@ export default function VehiclePage({
                                     {tripFormErrors.tripDate && <p className="text-sm text-destructive">{tripFormErrors.tripDate}</p>}
                                 </div>
 
-                                <div className="space-y-2 relative">
-                                    <Label htmlFor="startAddress">Skąd</Label>
-                                    <Input id="startAddress" placeholder="np. Warszawa, Marszałkowska 1" value={startAddress}
-                                        onChange={(e) => {
-                                            setStartAddress(e.target.value);
-                                            setSelectedStart(null);
-                                            setRouteInfo(null);
-                                            searchAddress(e.target.value, "start");
-                                        }} />
-                                    {tripFormErrors.startAddress && <p className="text-sm text-destructive">{tripFormErrors.startAddress}</p>}
-                                    {startSuggestions.length > 0 && (
-                                        <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto">
-                                            {startSuggestions.map((s, i) => (
-                                                <button key={i} type="button"
-                                                    onClick={() => selectAddress(s, "start")}
-                                                    className="w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors first:rounded-t-lg last:rounded-b-lg truncate">
-                                                    📍 {s.displayName}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-sm">Trasa</Label>
+                                    <div className="relative rounded-lg border border-border bg-background">
+                                        <div className="absolute left-[19px] top-[28px] bottom-[28px] w-[2px] bg-border z-0" />
 
-                                <div className="space-y-2 relative">
-                                    <Label htmlFor="endAddress">Dokąd</Label>
-                                    <Input id="endAddress" placeholder="np. Kraków, Rynek Główny" value={endAddress}
-                                        onChange={(e) => {
-                                            setEndAddress(e.target.value);
-                                            setSelectedEnd(null);
-                                            setRouteInfo(null);
-                                            searchAddress(e.target.value, "end");
-                                        }} />
-                                    {tripFormErrors.endAddress && <p className="text-sm text-destructive">{tripFormErrors.endAddress}</p>}
-                                    {endSuggestions.length > 0 && (
-                                        <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto">
-                                            {endSuggestions.map((s, i) => (
-                                                <button key={i} type="button"
-                                                    onClick={() => selectAddress(s, "end")}
-                                                    className="w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors first:rounded-t-lg last:rounded-b-lg truncate">
-                                                    📍 {s.displayName}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
+                                        {tripPoints.map((point, index) => (
+                                            <div key={index} className="relative z-10">
+                                                <div className="flex items-center gap-2 px-3 py-2">
+                                                    <span className="flex-shrink-0 text-sm w-5 text-center">
+                                                        {getPointIcon(index, tripPoints.length)}
+                                                    </span>
+
+                                                    <div className="flex-1 relative">
+                                                        <Input
+                                                            placeholder={getPointLabel(index, tripPoints.length)}
+                                                            value={point.address}
+                                                            onChange={(e) => {
+                                                                updatePoint(index, {
+                                                                    address: e.target.value,
+                                                                    selected: null,
+                                                                });
+                                                                setRouteInfo(null);
+                                                                searchAddress(e.target.value, index);
+                                                            }}
+                                                            onFocus={() => {
+                                                                if (point.suggestions.length > 0) {
+                                                                    setActiveSuggestionIndex(index);
+                                                                }
+                                                            }}
+                                                            className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 px-0"
+                                                        />
+                                                        {activeSuggestionIndex === index && point.suggestions.length > 0 && (
+                                                            <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto">
+                                                                {point.suggestions.map((s, si) => (
+                                                                    <button key={si} type="button"
+                                                                        onClick={() => selectAddress(s, index)}
+                                                                        className="w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors first:rounded-t-lg last:rounded-b-lg truncate">
+                                                                        📍 {s.displayName}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {index > 0 && index < tripPoints.length - 1 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeWaypoint(index)}
+                                                            className="flex-shrink-0 rounded-md p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                                            title="Usuń przystanek"
+                                                        >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                                        </button>
+                                                    )}
+
+                                                    {point.selected && (
+                                                        <span className="flex-shrink-0 text-emerald-400 text-xs">✓</span>
+                                                    )}
+                                                </div>
+
+                                                {index < tripPoints.length - 1 && (
+                                                    <div className="mx-3 border-b border-border/50" />
+                                                )}
+
+                                                {tripFormErrors[`point${index}`] && (
+                                                    <p className="text-sm text-destructive px-10 pb-1">{tripFormErrors[`point${index}`]}</p>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={addWaypoint}
+                                        className="flex items-center gap-2 w-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-lg transition-colors"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M8 12h8" /><path d="M12 8v8" /></svg>
+                                        Dodaj przystanek
+                                    </button>
                                 </div>
 
                                 {calculatingRoute && (
@@ -668,10 +734,11 @@ export default function VehiclePage({
                                                 <p className="text-lg font-bold text-blue-400">{formatDuration(routeInfo.durationMin)}</p>
                                             </div>
                                         </div>
-                                        {selectedStart && selectedEnd && (
+                                        {tripPoints[0].selected && tripPoints[tripPoints.length - 1].selected && (
                                             <TripMap
-                                                startCoords={selectedStart}
-                                                endCoords={selectedEnd}
+                                                startCoords={tripPoints[0].selected}
+                                                endCoords={tripPoints[tripPoints.length - 1].selected}
+                                                waypoints={tripPoints.slice(1, -1).filter((p) => p.selected).map((p) => p.selected!)}
                                                 routeGeometry={routeInfo.geometry}
                                                 height="200px"
                                             />
@@ -702,8 +769,7 @@ export default function VehiclePage({
                         ) : (
                             <div className="space-y-3">
                                 {trips.map((trip) => (
-                                    <Card key={trip.id}
-                                        className="group overflow-hidden transition-all hover:border-blue-500/30">
+                                    <Card key={trip.id} className="group overflow-hidden transition-all hover:border-blue-500/30">
                                         <CardContent className="p-4 space-y-3">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="flex-1 min-w-0">
@@ -715,14 +781,19 @@ export default function VehiclePage({
                                                             <span className="flex-shrink-0 w-2 h-2 rounded-full bg-emerald-400" />
                                                             <span className="truncate">{trip.startAddress.split(",").slice(0, 2).join(",")}</span>
                                                         </div>
+                                                        {trip.waypoints && trip.waypoints.length > 0 && trip.waypoints.map((wp, i) => (
+                                                            <div key={i} className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                                <span className="flex-shrink-0 w-2 h-2 rounded-full bg-blue-400" />
+                                                                <span className="truncate">{wp.address.split(",").slice(0, 2).join(",")}</span>
+                                                            </div>
+                                                        ))}
                                                         <div className="flex items-center gap-2 text-sm">
                                                             <span className="flex-shrink-0 w-2 h-2 rounded-full bg-red-400" />
                                                             <span className="truncate">{trip.endAddress.split(",").slice(0, 2).join(",")}</span>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <button type="button"
-                                                    onClick={() => openDeleteTripDialog(trip)}
+                                                <button type="button" onClick={() => openDeleteTripDialog(trip)}
                                                     className="z-10 rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
                                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
                                                 </button>
@@ -755,6 +826,7 @@ export default function VehiclePage({
                                                 <TripMap
                                                     startCoords={trip.startCoords}
                                                     endCoords={trip.endCoords}
+                                                    waypoints={trip.waypoints?.map((wp) => wp.coords)}
                                                     routeGeometry={trip.routeGeometry}
                                                     height="200px"
                                                 />
@@ -772,14 +844,10 @@ export default function VehiclePage({
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Usunąć podróż?</DialogTitle>
-                        <DialogDescription>
-                            Czy na pewno chcesz usunąć tę podróż? Tej operacji nie można cofnąć.
-                        </DialogDescription>
+                        <DialogDescription>Czy na pewno chcesz usunąć tę podróż? Tej operacji nie można cofnąć.</DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="flex gap-2 sm:gap-0">
-                        <Button variant="outline" onClick={() => setDeleteTripDialogOpen(false)} disabled={deletingTrip}>
-                            Anuluj
-                        </Button>
+                        <Button variant="outline" onClick={() => setDeleteTripDialogOpen(false)} disabled={deletingTrip}>Anuluj</Button>
                         <Button variant="destructive" onClick={handleDeleteTrip} disabled={deletingTrip}>
                             {deletingTrip ? "Usuwanie..." : "Usuń podróż"}
                         </Button>
