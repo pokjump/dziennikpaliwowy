@@ -736,8 +736,8 @@ export default function VehiclePage({
                                         </div>
                                         {tripPoints[0].selected && tripPoints[tripPoints.length - 1].selected && (
                                             <TripMap
-                                                startCoords={tripPoints[0].selected}
-                                                endCoords={tripPoints[tripPoints.length - 1].selected}
+                                                startCoords={tripPoints[0].selected!}
+                                                endCoords={tripPoints[tripPoints.length - 1].selected!}
                                                 waypoints={tripPoints.slice(1, -1).filter((p) => p.selected).map((p) => p.selected!)}
                                                 routeGeometry={routeInfo.geometry}
                                                 height="200px"
