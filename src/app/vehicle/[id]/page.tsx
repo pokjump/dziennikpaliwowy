@@ -366,6 +366,19 @@ export default function VehiclePage({
         setRouteInfo(null);
     };
 
+    const movePoint = (index: number, direction: 'up' | 'down') => {
+        setTripPoints((prev) => {
+            const copy = [...prev];
+            if (direction === 'up' && index > 0) {
+                [copy[index - 1], copy[index]] = [copy[index], copy[index - 1]];
+            } else if (direction === 'down' && index < copy.length - 1) {
+                [copy[index], copy[index + 1]] = [copy[index + 1], copy[index]];
+            }
+            return copy;
+        });
+        setRouteInfo(null);
+    };
+
     const calculateRoute = useCallback(async () => {
         const allSelected = tripPoints.every((p) => p.selected !== null);
         if (!allSelected || tripPoints.length < 2) return;
@@ -937,6 +950,27 @@ export default function VehiclePage({
                                                                 ))}
                                                             </div>
                                                         )}
+                                                    </div>
+
+                                                    <div className="flex flex-col gap-0.5 ml-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => movePoint(index, 'up')}
+                                                            disabled={index === 0}
+                                                            className="flex items-center justify-center p-0.5 rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
+                                                            title="Przesuń w górę"
+                                                        >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => movePoint(index, 'down')}
+                                                            disabled={index === tripPoints.length - 1}
+                                                            className="flex items-center justify-center p-0.5 rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
+                                                            title="Przesuń w dół"
+                                                        >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                                                        </button>
                                                     </div>
 
                                                     {index > 0 && index < tripPoints.length - 1 && (
