@@ -640,7 +640,7 @@ export default function VehiclePage({
                                         <div className="absolute left-[19px] top-[28px] bottom-[28px] w-[2px] bg-border z-0" />
 
                                         {tripPoints.map((point, index) => (
-                                            <div key={index} className="relative z-10">
+                                            <div key={index} className={`relative ${activeSuggestionIndex === index ? "z-20" : "z-10"}`}>
                                                 <div className="flex items-center gap-2 px-3 py-2">
                                                     <span className="flex-shrink-0 text-sm w-5 text-center">
                                                         {getPointIcon(index, tripPoints.length)}
@@ -663,13 +663,19 @@ export default function VehiclePage({
                                                                     setActiveSuggestionIndex(index);
                                                                 }
                                                             }}
+                                                            onBlur={() => {
+                                                                setTimeout(() => setActiveSuggestionIndex(null), 200);
+                                                            }}
                                                             className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 px-0"
                                                         />
                                                         {activeSuggestionIndex === index && point.suggestions.length > 0 && (
                                                             <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto">
                                                                 {point.suggestions.map((s, si) => (
                                                                     <button key={si} type="button"
-                                                                        onClick={() => selectAddress(s, index)}
+                                                                        onMouseDown={(e) => {
+                                                                            e.preventDefault();
+                                                                            selectAddress(s, index);
+                                                                        }}
                                                                         className="w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors first:rounded-t-lg last:rounded-b-lg truncate">
                                                                         📍 {s.displayName}
                                                                     </button>
