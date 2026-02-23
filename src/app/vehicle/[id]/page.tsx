@@ -44,6 +44,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import Link from "next/link";
 
+import { OcrScanner } from "@/components/ocr-scanner";
+import { saveOfflineEntry, getOfflineEntries, clearOfflineEntry } from "@/lib/idb";
+
 const TripMap = dynamic(() => import("@/components/trip-map"), { ssr: false });
 
 type FuelType = "benzyna" | "diesel" | "lpg";
@@ -148,6 +151,8 @@ export default function VehiclePage({
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [isOffline, setIsOffline] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
 
     const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
     const [odometer, setOdometer] = useState("");
@@ -252,6 +257,70 @@ export default function VehiclePage({
         } catch {  }
     }, [vehicleId]);
 
+    const syncOfflineEntries = useCallback(async () => {
+        if (!navigator.onLine) return;
+
+        try {
+            const offlineEntries = await getOfflineEntries();
+            if (offlineEntries.length === 0) return;
+
+            setIsSyncing(true);
+            let syncedCount = 0;
+
+            for (const entry of offlineEntries) {
+                try {
+                    const res = await fetch("/api/fuel-entries", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            vehicleId: entry.vehicleId,
+                            date: entry.date,
+                            odometer: entry.odometer,
+                            liters: entry.liters,
+                            pricePerLiter: entry.pricePerLiter,
+                            fullTank: entry.fullTank,
+                            fuelType: entry.fuelType,
+                        }),
+                    });
+
+                    if (res.ok) {
+                        await clearOfflineEntry(entry.id);
+                        syncedCount++;
+                    }
+                } catch (e) {
+                    console.error("Failed to sync entry", entry, e);
+                }
+            }
+
+            if (syncedCount > 0) {
+                toast.success(`Zsynchronizowano ${syncedCount} zapisanych w trybie offline tankowań!`);
+                fetchEntries();
+            }
+        } catch (error) {
+            console.error("Error syncing offline entries", error);
+        } finally {
+            setIsSyncing(false);
+        }
+    }, [fetchEntries]);
+
+    useEffect(() => {
+        setIsOffline(!navigator.onLine);
+
+        const handleOnline = () => {
+            setIsOffline(false);
+            syncOfflineEntries();
+        };
+        const handleOffline = () => setIsOffline(true);
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
+    }, [syncOfflineEntries]);
+
     useEffect(() => {
         fetchVehicle();
         fetchEntries();
@@ -259,7 +328,8 @@ export default function VehiclePage({
         fetchReminders();
         fetchFavoriteRoutes();
         fetch("/api/fuel-prices").then(r => r.json()).then(d => setFuelPrices(d)).catch(() => { });
-    }, [fetchVehicle, fetchEntries, fetchTrips, fetchReminders, fetchFavoriteRoutes]);
+        syncOfflineEntries();
+    }, [fetchVehicle, fetchEntries, fetchTrips, fetchReminders, fetchFavoriteRoutes, syncOfflineEntries]);
 
     const validateForm = (): boolean => {
         const errors: Record<string, string> = {};
@@ -305,8 +375,29 @@ export default function VehiclePage({
             if (vehicle) setEntryFuelType(vehicle.fuelType);
             setFormErrors({});
             fetchEntries();
-        } catch {
-            toast.error("Błąd połączenia z serwerem.");
+        } catch (error) {
+            if (!navigator.onLine || (error instanceof TypeError && error.message.includes('fetch'))) {
+                try {
+                    await saveOfflineEntry({
+                        vehicleId,
+                        date,
+                        odometer: parseFloat(odometer),
+                        liters: parseFloat(liters),
+                        pricePerLiter: parseFloat(pricePerLiter),
+                        fullTank,
+                        fuelType: entryFuelType,
+                    });
+                    toast.success("Dane zapisane offline. Zostaną zsynchronizowane po połączeniu z siecią.");
+                    setOdometer("");
+                    setLiters("");
+                    setPricePerLiter("");
+                    setFormErrors({});
+                } catch (idbError) {
+                    toast.error("Błąd zapisu offline.");
+                }
+            } else {
+                toast.error("Błąd połączenia z serwerem.");
+            }
         } finally {
             setSubmitting(false);
         }
@@ -711,8 +802,25 @@ export default function VehiclePage({
                 <TabsContent value="fuel" className="space-y-6">
                     <Card className="border-emerald-500/20">
                         <CardHeader className="pb-4">
-                            <CardTitle className="text-base flex items-center gap-2">
-                                <span>⛽</span> Nowe tankowanie
+                            <CardTitle className="text-base flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <span>⛽</span> Nowe tankowanie
+                                </div>
+                                {isOffline && (
+                                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 flex items-center gap-1">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse border border-amber-500/50" />
+                                        Tryb Offline
+                                    </span>
+                                )}
+                                {isSyncing && (
+                                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 flex items-center gap-1">
+                                        <svg className="animate-spin w-3 h-3 text-blue-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        Synchronizacja...
+                                    </span>
+                                )}
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -773,14 +881,26 @@ export default function VehiclePage({
                                     </div>
                                 )}
 
-                                <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3">
-                                    <span className="text-sm text-muted-foreground">Kwota całkowita:</span>
-                                    <span className="text-lg font-bold text-emerald-400">{totalCost} zł</span>
+                                <div className="space-y-4">
+                                    <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3">
+                                        <span className="text-sm text-muted-foreground">Kwota całkowita:</span>
+                                        <span className="text-lg font-bold text-emerald-400">{totalCost} zł</span>
+                                    </div>
+
+                                    <OcrScanner onScanComplete={(result) => {
+                                        if (result.liters) setLiters(result.liters.toString());
+                                        if (result.totalCost && result.liters && result.liters > 0) {
+                                            const price = result.totalCost / result.liters;
+                                            setPricePerLiter(price.toFixed(2));
+                                        }
+                                        setFormErrors({});
+                                    }} />
+
+                                    <Button type="submit" disabled={submitting}
+                                        className="w-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all mt-2">
+                                        {submitting ? "Dodawanie..." : "Dodaj tankowanie"}
+                                    </Button>
                                 </div>
-                                <Button type="submit" disabled={submitting}
-                                    className="w-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all">
-                                    {submitting ? "Dodawanie..." : "Dodaj tankowanie"}
-                                </Button>
                             </form>
                         </CardContent>
                     </Card>

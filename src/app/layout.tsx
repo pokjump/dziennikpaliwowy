@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import Link from "next/link";
+import { registerServiceWorker } from "@/lib/sw-register";
+import Script from "next/script";
 import "./globals.css";
 
 const inter = Inter({
@@ -37,6 +39,19 @@ export default function RootLayout({
   return (
     <html lang="pl" className="dark">
       <body className={`${inter.variable} font-sans antialiased`}>
+        <Script id="sw-register" strategy="afterInteractive">
+          {`
+               if ('serviceWorker' in navigator) {
+                 window.addEventListener('load', function() {
+                   navigator.serviceWorker.register('/sw.js').then(function(registration) {
+                     console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                   }, function(err) {
+                     console.log('ServiceWorker registration failed: ', err);
+                   });
+                 });
+               }
+            `}
+        </Script>
         <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
           <div className="mx-auto flex h-14 max-w-3xl items-center px-4">
             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
