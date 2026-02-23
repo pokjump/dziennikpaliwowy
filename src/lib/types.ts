@@ -1,7 +1,12 @@
+export type FuelType = "benzyna" | "diesel" | "lpg";
+
 export interface Vehicle {
   id: string;
   brand: string;
   model: string;
+  fuelType: FuelType;
+  tankCapacity: number;
+  secondaryFuelType: "benzyna" | null;
   createdAt: string;
 }
 
@@ -14,6 +19,8 @@ export interface FuelEntry {
   pricePerLiter: number;
   totalCost: number;
   consumption: number | null;
+  fullTank: boolean;
+  fuelType: FuelType;
   createdAt: string;
 }
 

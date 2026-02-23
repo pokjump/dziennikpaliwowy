@@ -33,15 +33,28 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import Link from "next/link";
 
 const TripMap = dynamic(() => import("@/components/trip-map"), { ssr: false });
 
+type FuelType = "benzyna" | "diesel" | "lpg";
+
 interface Vehicle {
     id: string;
     brand: string;
     model: string;
+    fuelType: FuelType;
+    tankCapacity: number;
+    secondaryFuelType: "benzyna" | null;
 }
 
 interface FuelEntry {
@@ -53,6 +66,8 @@ interface FuelEntry {
     pricePerLiter: number;
     totalCost: number;
     consumption: number | null;
+    fullTank: boolean;
+    fuelType: FuelType;
     createdAt: string;
 }
 
@@ -77,6 +92,18 @@ interface GeoResult {
     lng: number;
 }
 
+const FUEL_LABELS: Record<FuelType, string> = {
+    benzyna: "Benzyna",
+    diesel: "Diesel",
+    lpg: "LPG",
+};
+
+const FUEL_BADGE_COLORS: Record<FuelType, string> = {
+    benzyna: "bg-amber-500/10 text-amber-400",
+    diesel: "bg-slate-500/10 text-slate-400",
+    lpg: "bg-green-500/10 text-green-400",
+};
+
 export default function VehiclePage({
     params,
 }: {
@@ -95,6 +122,8 @@ export default function VehiclePage({
     const [odometer, setOdometer] = useState("");
     const [liters, setLiters] = useState("");
     const [pricePerLiter, setPricePerLiter] = useState("");
+    const [fullTank, setFullTank] = useState(true);
+    const [entryFuelType, setEntryFuelType] = useState<FuelType>("benzyna");
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
     const [tripDate, setTripDate] = useState(new Date().toISOString().split("T")[0]);
@@ -121,12 +150,17 @@ export default function VehiclePage({
             ? (parseFloat(liters) * parseFloat(pricePerLiter)).toFixed(2)
             : "0.00";
 
+    const isDualFuel = vehicle?.fuelType === "lpg";
+
     const fetchVehicle = useCallback(async () => {
         try {
             const res = await fetch("/api/vehicles");
             const vehicles: Vehicle[] = await res.json();
             const found = vehicles.find((v) => v.id === vehicleId);
             setVehicle(found || null);
+            if (found) {
+                setEntryFuelType(found.fuelType);
+            }
         } catch {
             toast.error("Nie udało się pobrać danych pojazdu.");
         }
@@ -188,6 +222,8 @@ export default function VehiclePage({
                     odometer: parseFloat(odometer),
                     liters: parseFloat(liters),
                     pricePerLiter: parseFloat(pricePerLiter),
+                    fullTank,
+                    fuelType: entryFuelType,
                 }),
             });
 
@@ -201,6 +237,8 @@ export default function VehiclePage({
             setOdometer("");
             setLiters("");
             setPricePerLiter("");
+            setFullTank(true);
+            if (vehicle) setEntryFuelType(vehicle.fuelType);
             setFormErrors({});
             fetchEntries();
         } catch {
@@ -435,6 +473,38 @@ export default function VehiclePage({
                                         {formErrors.pricePerLiter && <p className="text-sm text-destructive">{formErrors.pricePerLiter}</p>}
                                     </div>
                                 </div>
+
+                                <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
+                                    <Checkbox
+                                        id="fullTank"
+                                        checked={fullTank}
+                                        onCheckedChange={(checked) => setFullTank(checked)}
+                                    />
+                                    <div>
+                                        <Label htmlFor="fullTank" className="cursor-pointer font-medium">
+                                            Tankowanie do pełna
+                                        </Label>
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            Zaznacz, jeśli zbiornik został zatankowany do pełna — umożliwi to dokładne obliczenie spalania.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {isDualFuel && (
+                                    <div className="space-y-2">
+                                        <Label>Rodzaj paliwa (to tankowanie)</Label>
+                                        <Select value={entryFuelType} onValueChange={(v) => setEntryFuelType(v as FuelType)}>
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="lpg">🟢 LPG</SelectItem>
+                                                <SelectItem value="benzyna">⛽ Benzyna</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
+
                                 <div className="flex items-center justify-between rounded-lg bg-muted/50 p-3">
                                     <span className="text-sm text-muted-foreground">Kwota całkowita:</span>
                                     <span className="text-lg font-bold text-emerald-400">{totalCost} zł</span>
@@ -469,6 +539,8 @@ export default function VehiclePage({
                                                 <TableHead className="text-right">Cena/l</TableHead>
                                                 <TableHead className="text-right">Koszt</TableHead>
                                                 <TableHead className="text-right">L/100km</TableHead>
+                                                <TableHead className="text-center">Pełny</TableHead>
+                                                {isDualFuel && <TableHead className="text-center">Paliwo</TableHead>}
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -484,13 +556,27 @@ export default function VehiclePage({
                                                     <TableCell className="text-right">
                                                         {entry.consumption !== null ? (
                                                             <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${entry.consumption <= 6 ? "bg-emerald-500/10 text-emerald-400"
-                                                                    : entry.consumption <= 9 ? "bg-yellow-500/10 text-yellow-400"
-                                                                        : "bg-red-500/10 text-red-400"
+                                                                : entry.consumption <= 9 ? "bg-yellow-500/10 text-yellow-400"
+                                                                    : "bg-red-500/10 text-red-400"
                                                                 }`}>{entry.consumption.toFixed(2)}</span>
                                                         ) : (
                                                             <span className="text-muted-foreground">—</span>
                                                         )}
                                                     </TableCell>
+                                                    <TableCell className="text-center">
+                                                        {entry.fullTank ? (
+                                                            <span className="inline-flex items-center rounded-full bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 text-xs font-semibold">✓</span>
+                                                        ) : (
+                                                            <span className="text-muted-foreground text-xs">✗</span>
+                                                        )}
+                                                    </TableCell>
+                                                    {isDualFuel && (
+                                                        <TableCell className="text-center">
+                                                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${FUEL_BADGE_COLORS[entry.fuelType] || "bg-muted text-muted-foreground"}`}>
+                                                                {FUEL_LABELS[entry.fuelType] || entry.fuelType}
+                                                            </span>
+                                                        </TableCell>
+                                                    )}
                                                 </TableRow>
                                             ))}
                                         </TableBody>

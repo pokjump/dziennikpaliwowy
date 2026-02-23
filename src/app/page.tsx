@@ -20,15 +20,39 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 import Link from "next/link";
+
+type FuelType = "benzyna" | "diesel" | "lpg";
 
 interface Vehicle {
   id: string;
   brand: string;
   model: string;
+  fuelType: FuelType;
+  tankCapacity: number;
+  secondaryFuelType: "benzyna" | null;
   createdAt: string;
 }
+
+const FUEL_LABELS: Record<FuelType, string> = {
+  benzyna: "Benzyna",
+  diesel: "Diesel",
+  lpg: "LPG",
+};
+
+const FUEL_COLORS: Record<FuelType, string> = {
+  benzyna: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  diesel: "bg-slate-500/10 text-slate-400 border-slate-500/20",
+  lpg: "bg-green-500/10 text-green-400 border-green-500/20",
+};
 
 export default function GaragePage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -36,8 +60,10 @@ export default function GaragePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
+  const [fuelType, setFuelType] = useState<FuelType>("benzyna");
+  const [tankCapacity, setTankCapacity] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{ brand?: string; model?: string }>({});
+  const [errors, setErrors] = useState<{ brand?: string; model?: string; tankCapacity?: string }>({});
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [vehicleToDelete, setVehicleToDelete] = useState<Vehicle | null>(null);
@@ -60,9 +86,10 @@ export default function GaragePage() {
   }, [fetchVehicles]);
 
   const handleAddVehicle = async () => {
-    const newErrors: { brand?: string; model?: string } = {};
+    const newErrors: { brand?: string; model?: string; tankCapacity?: string } = {};
     if (!brand.trim()) newErrors.brand = "Marka jest wymagana.";
     if (!model.trim()) newErrors.model = "Model jest wymagany.";
+    if (!tankCapacity || parseFloat(tankCapacity) <= 0) newErrors.tankCapacity = "Pojemność zbiornika musi być większa od 0.";
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
@@ -71,7 +98,12 @@ export default function GaragePage() {
       const res = await fetch("/api/vehicles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brand: brand.trim(), model: model.trim() }),
+        body: JSON.stringify({
+          brand: brand.trim(),
+          model: model.trim(),
+          fuelType,
+          tankCapacity: parseFloat(tankCapacity),
+        }),
       });
 
       if (!res.ok) {
@@ -83,6 +115,8 @@ export default function GaragePage() {
       toast.success("Pojazd został dodany!");
       setBrand("");
       setModel("");
+      setFuelType("benzyna");
+      setTankCapacity("");
       setErrors({});
       setDialogOpen(false);
       fetchVehicles();
@@ -119,6 +153,14 @@ export default function GaragePage() {
     }
   };
 
+  const resetDialog = () => {
+    setBrand("");
+    setModel("");
+    setFuelType("benzyna");
+    setTankCapacity("");
+    setErrors({});
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -130,7 +172,7 @@ export default function GaragePage() {
         </div>
         <Dialog open={dialogOpen} onOpenChange={(open) => {
           setDialogOpen(open);
-          if (!open) { setBrand(""); setModel(""); setErrors({}); }
+          if (!open) resetDialog();
         }}>
           <DialogTrigger asChild>
             <Button className="bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all">
@@ -167,6 +209,39 @@ export default function GaragePage() {
                 />
                 {errors.model && (
                   <p className="text-sm text-destructive">{errors.model}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Rodzaj paliwa</Label>
+                <Select value={fuelType} onValueChange={(v) => setFuelType(v as FuelType)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Wybierz paliwo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="benzyna">⛽ Benzyna</SelectItem>
+                    <SelectItem value="diesel">🛢️ Diesel</SelectItem>
+                    <SelectItem value="lpg">🟢 LPG</SelectItem>
+                  </SelectContent>
+                </Select>
+                {fuelType === "lpg" && (
+                  <p className="text-xs text-muted-foreground rounded-md bg-green-500/5 border border-green-500/20 p-2">
+                    💡 Benzyna zostanie automatycznie dodana jako drugie paliwo — będziesz mógł rejestrować tankowania obu paliw.
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tankCapacity">Pojemność zbiornika (l)</Label>
+                <Input
+                  id="tankCapacity"
+                  type="number"
+                  step="1"
+                  min="1"
+                  placeholder="np. 50"
+                  value={tankCapacity}
+                  onChange={(e) => { setTankCapacity(e.target.value); setErrors((prev) => ({ ...prev, tankCapacity: undefined })); }}
+                />
+                {errors.tankCapacity && (
+                  <p className="text-sm text-destructive">{errors.tankCapacity}</p>
                 )}
               </div>
             </div>
@@ -244,21 +319,34 @@ export default function GaragePage() {
                       {vehicle.model}
                     </CardDescription>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      openDeleteDialog(vehicle);
-                    }}
-                    className="z-10 rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                    title="Usuń pojazd"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></svg>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border ${FUEL_COLORS[vehicle.fuelType] || "bg-muted text-muted-foreground"}`}>
+                      {FUEL_LABELS[vehicle.fuelType] || vehicle.fuelType}
+                    </span>
+                    {vehicle.fuelType === "lpg" && (
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border ${FUEL_COLORS.benzyna}`}>
+                        +Benzyna
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openDeleteDialog(vehicle);
+                      }}
+                      className="z-10 rounded-md p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      title="Usuń pojazd"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></svg>
+                    </button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="relative">
+                <div className="flex items-center gap-2 mb-2 text-xs text-muted-foreground">
+                  <span>⛽ {vehicle.tankCapacity}l</span>
+                </div>
                 <Link href={`/vehicle/${vehicle.id}`}>
                   <Button
                     variant="ghost"

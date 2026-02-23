@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { vehicleId, date, odometer, liters, pricePerLiter } = body;
+        const { vehicleId, date, odometer, liters, pricePerLiter, fullTank, fuelType } = body;
 
         if (!vehicleId || !date || odometer == null || !liters || !pricePerLiter) {
             return NextResponse.json(
@@ -89,15 +89,30 @@ export async function POST(request: Request) {
         }
 
         let consumption: number | null = null;
-        if (vehicleEntries.length > 0) {
-            const lastEntry = vehicleEntries[vehicleEntries.length - 1];
-            const distance = odometerNum - lastEntry.odometer;
-            if (distance > 0) {
-                consumption = Math.round((litersNum / distance) * 100 * 100) / 100;
+        const isFullTank = fullTank === true;
+
+        if (isFullTank && vehicleEntries.length > 0) {
+            const sameFuelEntries = vehicleEntries.filter(
+                (e) => e.fuelType === (fuelType || vehicle.fuelType)
+            );
+
+            const lastFullTank = [...sameFuelEntries].reverse().find((e) => e.fullTank);
+
+            if (lastFullTank) {
+                const distance = odometerNum - lastFullTank.odometer;
+                if (distance > 0) {
+                    const entriesBetween = sameFuelEntries.filter(
+                        (e) => e.odometer > lastFullTank.odometer && e.odometer < odometerNum
+                    );
+                    const totalLiters = entriesBetween.reduce((sum, e) => sum + e.liters, 0) + litersNum;
+                    consumption = Math.round((totalLiters / distance) * 100 * 100) / 100;
+                }
             }
         }
 
         const totalCost = Math.round(litersNum * priceNum * 100) / 100;
+
+        const entryFuelType = fuelType || vehicle.fuelType;
 
         const entry = {
             id: crypto.randomUUID(),
@@ -108,6 +123,8 @@ export async function POST(request: Request) {
             pricePerLiter: priceNum,
             totalCost,
             consumption,
+            fullTank: isFullTank,
+            fuelType: entryFuelType,
             createdAt: new Date().toISOString(),
         };
 

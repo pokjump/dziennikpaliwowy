@@ -19,11 +19,27 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { brand, model } = body;
+        const { brand, model, fuelType, tankCapacity } = body;
 
         if (!brand || !model) {
             return NextResponse.json(
                 { error: "Marka i model są wymagane." },
+                { status: 400 }
+            );
+        }
+
+        const validFuelTypes = ["benzyna", "diesel", "lpg"];
+        if (!fuelType || !validFuelTypes.includes(fuelType)) {
+            return NextResponse.json(
+                { error: "Rodzaj paliwa jest wymagany (benzyna, diesel lub lpg)." },
+                { status: 400 }
+            );
+        }
+
+        const tankCap = Number(tankCapacity);
+        if (!tankCapacity || isNaN(tankCap) || tankCap <= 0) {
+            return NextResponse.json(
+                { error: "Pojemność zbiornika musi być liczbą większą od 0." },
                 { status: 400 }
             );
         }
@@ -33,6 +49,9 @@ export async function POST(request: Request) {
             id: crypto.randomUUID(),
             brand: brand.trim(),
             model: model.trim(),
+            fuelType,
+            tankCapacity: tankCap,
+            secondaryFuelType: fuelType === "lpg" ? "benzyna" as const : null,
             createdAt: new Date().toISOString(),
         };
 
