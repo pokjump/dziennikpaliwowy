@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Testowy Paragon</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        canvas {
+            background-color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .instructions {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            max-width: 400px;
+        }
+        button {
+            background-color: #10b981;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #059669;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="instructions">
+        <h3>Testowy Paragon do OCR</h3>
+        <p>Poniżej wygenerowałem idealny paragon do testów skanera (z odpowiednim układem, który OCR jest w stanie przeczytać).</p>
+        <button onclick="downloadReceipt()">Pobierz paragon (.png)</button>
+    </div>
+
+    <br>
+
+    <canvas id="receiptCanvas" width="350" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById("receiptCanvas");
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#fdfbf7";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#111111";
+        ctx.font = "16px monospace";
+        ctx.textAlign = "center";
+
+        ctx.fillText("STACJA PALIW ORLEN", canvas.width / 2, 40);
+        ctx.fillText("ul. Przykładowa 12, Warszawa", canvas.width / 2, 60);
+        ctx.fillText("NIP: 123-456-78-90", canvas.width / 2, 80);
+
+        ctx.textAlign = "left";
+        ctx.fillText("--------------------------------", 15, 110);
+
+        ctx.fillText("BENZYNA BEZOŁOWIOWA 95", 20, 140);
+        ctx.font = "15px monospace";
+        ctx.fillText("ILOŚĆ: 45.12 x 6.55", 20, 160);
+
+        ctx.font = "16px monospace";
+        ctx.fillText("--------------------------------", 15, 190);
+
+        ctx.font = "bold 20px monospace";
+        ctx.fillText("SUMA PLN 295.53", 20, 230);
+
+        ctx.font = "16px monospace";
+        ctx.fillText("--------------------------------", 15, 270);
+        ctx.fillText("ZAPŁACONO KARTĄ", 20, 300);
+
+        ctx.font = "12px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("DZIĘKUJEMY I ZAPRASZAMY PONOWNIE", canvas.width / 2, 350);
+
+        function downloadReceipt() {
+            const dataUrl = canvas.toDataURL("image/png");
+            const a = document.createElement("a");
+            a.href = dataUrl;
+            a.download = "testowy-paragon-ocr.png";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>

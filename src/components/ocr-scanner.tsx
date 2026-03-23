@@ -4,7 +4,6 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { createWorker } from "tesseract.js";
 
 interface OcrScannerProps {
     onScanComplete: (result: { liters: number | null, totalCost: number | null }) => void;
@@ -27,8 +26,10 @@ export function OcrScanner({ onScanComplete }: OcrScannerProps) {
         setStatus("Inicjalizacja skanera...");
 
         try {
+            const { createWorker } = await import("tesseract.js");
+
             const worker = await createWorker('pol', 1, {
-                logger: m => {
+                logger: (m: { status: string; progress: number }) => {
                     if (m.status === 'recognizing text') {
                         setProgress(Math.round(m.progress * 100));
                         setStatus(`Skanowanie paragonu (${Math.round(m.progress * 100)}%)...`);

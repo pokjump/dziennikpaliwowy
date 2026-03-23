@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface Stats {
+    year: number;
+    availableYears: number[];
     totalCost: number;
     totalLiters: number;
     totalDistance: number;
@@ -17,6 +19,7 @@ interface Stats {
         liters: number;
         consumption: number | null;
         entries: number;
+        distance: number;
     }[];
     vehicleStats: {
         id: string;
@@ -42,7 +45,7 @@ interface FuelPrices {
     lastUpdated: string;
 }
 
-function MiniBarChart({ data, maxVal, color }: { data: number[]; maxVal: number; color: string }) {
+function MiniBarChart({ data, maxVal, color, labels }: { data: number[]; maxVal: number; color: string; labels?: string[] }) {
     const h = 120;
     const barW = Math.max(12, Math.floor(600 / Math.max(data.length, 1)) - 4);
 
@@ -118,34 +121,39 @@ export default function DashboardPage() {
     const [stats, setStats] = useState<Stats | null>(null);
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [selectedVehicle, setSelectedVehicle] = useState<string>("all");
+    const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
     const [fuelPrices, setFuelPrices] = useState<FuelPrices | null>(null);
     const [loading, setLoading] = useState(true);
 
-    const fetchStats = useCallback(async (vehicleId?: string) => {
+    const fetchStats = useCallback(async (vehicleId?: string, year?: number) => {
         setLoading(true);
         try {
-            const url = vehicleId && vehicleId !== "all"
-                ? `/api/stats?vehicleId=${vehicleId}`
-                : "/api/stats";
+            const params = new URLSearchParams();
+            if (vehicleId && vehicleId !== "all") params.set("vehicleId", vehicleId);
+            if (year) params.set("year", String(year));
+            const url = `/api/stats${params.toString() ? `?${params}` : ""}`;
             const res = await fetch(url);
             const data = await res.json();
             setStats(data);
+            if (data.availableYears && !data.availableYears.includes(selectedYear)) {
+                setSelectedYear(data.availableYears[0] || new Date().getFullYear());
+            }
         } catch (err) {
             console.error("Stats fetch error:", err);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [selectedYear]);
 
     useEffect(() => {
         fetch("/api/vehicles").then((r) => r.json()).then((data) => setVehicles(data));
         fetch("/api/fuel-prices").then((r) => r.json()).then((data) => setFuelPrices(data));
-        fetchStats();
-    }, [fetchStats]);
+        fetchStats(selectedVehicle, selectedYear);
+    }, []);
 
     useEffect(() => {
-        fetchStats(selectedVehicle);
-    }, [selectedVehicle, fetchStats]);
+        fetchStats(selectedVehicle, selectedYear);
+    }, [selectedVehicle, selectedYear, fetchStats]);
 
     if (loading && !stats) {
         return (
@@ -158,29 +166,44 @@ export default function DashboardPage() {
     const monthLabels = stats?.months.map((m) => m.month) || [];
     const costData = stats?.months.map((m) => m.cost) || [];
     const consumptionData = stats?.months.map((m) => m.consumption) || [];
+    const distanceData = stats?.months.map((m) => m.distance) || [];
     const maxCost = Math.max(...costData, 1);
+    const maxDistance = Math.max(...distanceData, 1);
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
-                    <h1 className="text-2xl font-bold">📊 Dashboard</h1>
+                    <h1 className="text-2xl font-bold">📊 Dashboard {stats?.year || selectedYear}</h1>
                     <p className="text-sm text-muted-foreground">Statystyki i koszty paliwa</p>
                 </div>
-                {vehicles.length > 1 && (
-                    <select
-                        value={selectedVehicle}
-                        onChange={(e) => setSelectedVehicle(e.target.value)}
-                        className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                    >
-                        <option value="all">Wszystkie pojazdy</option>
-                        {vehicles.map((v) => (
-                            <option key={v.id} value={v.id}>
-                                {v.brand} {v.model}
-                            </option>
-                        ))}
-                    </select>
-                )}
+                <div className="flex items-center gap-2">
+                    {stats?.availableYears && stats.availableYears.length > 0 && (
+                        <select
+                            value={selectedYear}
+                            onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                        >
+                            {stats.availableYears.map((y) => (
+                                <option key={y} value={y}>{y}</option>
+                            ))}
+                        </select>
+                    )}
+                    {vehicles.length > 1 && (
+                        <select
+                            value={selectedVehicle}
+                            onChange={(e) => setSelectedVehicle(e.target.value)}
+                            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                        >
+                            <option value="all">Wszystkie pojazdy</option>
+                            {vehicles.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                    {v.brand} {v.model}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+                </div>
             </div>
 
             {fuelPrices && (
@@ -226,8 +249,8 @@ export default function DashboardPage() {
                     </Card>
                     <Card>
                         <CardContent className="py-4 px-4 text-center">
-                            <p className="text-2xl font-bold text-orange-400">{stats.totalDistance.toFixed(0)}<span className="text-sm font-normal text-muted-foreground"> km</span></p>
-                            <p className="text-xs text-muted-foreground mt-1">Łączny dystans</p>
+                            <p className="text-2xl font-bold text-orange-400">{stats.totalDistance.toLocaleString("pl-PL")}<span className="text-sm font-normal text-muted-foreground"> km</span></p>
+                            <p className="text-xs text-muted-foreground mt-1">Przejechany dystans</p>
                         </CardContent>
                     </Card>
                 </div>
@@ -254,6 +277,24 @@ export default function DashboardPage() {
                     </Card>
 
                     <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium">🛣️ Dystans miesięczny (km)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="overflow-x-auto">
+                                <MiniBarChart data={distanceData} maxVal={maxDistance} color="#f59e0b" />
+                                <div className="flex justify-between mt-2">
+                                    {monthLabels.map((label, i) => (
+                                        <span key={i} className="text-[9px] text-muted-foreground" style={{ width: `${100 / monthLabels.length}%`, textAlign: "center" }}>
+                                            {label}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="md:col-span-2">
                         <CardHeader className="pb-2">
                             <CardTitle className="text-sm font-medium">⛽ Spalanie w czasie (L/100km)</CardTitle>
                         </CardHeader>
@@ -284,7 +325,7 @@ export default function DashboardPage() {
                                 <div key={v.id} className="flex items-center justify-between rounded-lg bg-muted/30 p-3">
                                     <div>
                                         <p className="font-medium text-sm">{v.name}</p>
-                                        <p className="text-xs text-muted-foreground">{v.entryCount} tankowań · {v.totalDistance.toFixed(0)} km</p>
+                                        <p className="text-xs text-muted-foreground">{v.entryCount} tankowań · {v.totalDistance.toLocaleString("pl-PL")} km</p>
                                     </div>
                                     <div className="flex gap-4 text-right">
                                         <div>
