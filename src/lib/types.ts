@@ -55,6 +55,7 @@ export interface FavoriteRoute {
 }
 
 export type ReminderType = "przegląd" | "wymiana_oleju" | "ubezpieczenie" | "rejestracja" | "inne";
+export type ReminderTrigger = "date" | "mileage";
 
 export interface Reminder {
   id: string;
@@ -64,6 +65,8 @@ export interface Reminder {
   dueDate: string;
   done: boolean;
   createdAt: string;
+  triggerType?: ReminderTrigger;
+  mileageTarget?: number;
 }
 
 export interface Database {

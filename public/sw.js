@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dzienniczek-paliwowy-v2';
+const CACHE_NAME = 'dzienniczek-paliwowy-v3';
 const urlsToCache = [
     '/',
     '/manifest.json',
@@ -54,4 +54,56 @@ self.addEventListener('fetch', (event) => {
             });
         })
     );
+});
+
+self.addEventListener('push', (event) => {
+    let data = { title: 'Dzienniczek Paliwowy', body: 'Masz nowe przypomnienie!', icon: '/icon-192.svg' };
+    if (event.data) {
+        try {
+            data = { ...data, ...event.data.json() };
+        } catch {
+            data.body = event.data.text();
+        }
+    }
+    event.waitUntil(
+        self.registration.showNotification(data.title, {
+            body: data.body,
+            icon: data.icon || '/icon-192.svg',
+            badge: '/icon-192.svg',
+            tag: data.tag || 'reminder',
+            data: data.url ? { url: data.url } : undefined,
+            requireInteraction: true,
+        })
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const url = (event.notification.data && event.notification.data.url) || '/';
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+            for (const client of clientList) {
+                if (client.url.includes(self.location.origin) && 'focus' in client) {
+                    return client.focus();
+                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(url);
+            }
+        })
+    );
+});
+
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+        const { title, body, tag, url } = event.data;
+        self.registration.showNotification(title || 'Dzienniczek Paliwowy', {
+            body: body || '',
+            icon: '/icon-192.svg',
+            badge: '/icon-192.svg',
+            tag: tag || 'reminder',
+            data: url ? { url } : undefined,
+            requireInteraction: false,
+        });
+    }
 });

@@ -46,6 +46,7 @@ import Link from "next/link";
 
 import { OcrScanner } from "@/components/ocr-scanner";
 import { saveOfflineEntry, getOfflineEntries, clearOfflineEntry } from "@/lib/idb";
+import { requestNotificationPermission, showReminderNotification } from "@/lib/sw-register";
 
 const TripMap = dynamic(() => import("@/components/trip-map"), { ssr: false });
 
@@ -110,6 +111,8 @@ interface Reminder {
     dueDate: string;
     done: boolean;
     createdAt: string;
+    triggerType?: "date" | "mileage";
+    mileageTarget?: number;
 }
 
 interface FavoriteRoute {
@@ -190,7 +193,12 @@ export default function VehiclePage({
     const [reminderTitle, setReminderTitle] = useState("");
     const [reminderType, setReminderType] = useState("przegląd");
     const [reminderDueDate, setReminderDueDate] = useState("");
+    const [reminderTrigger, setReminderTrigger] = useState<"date" | "mileage">("date");
+    const [reminderMileage, setReminderMileage] = useState("");
     const [submittingReminder, setSubmittingReminder] = useState(false);
+
+    const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
+    const notifCheckedRef = useRef(false);
 
     const [favoriteRoutes, setFavoriteRoutes] = useState<FavoriteRoute[]>([]);
     const [saveFavoriteDialogOpen, setSaveFavoriteDialogOpen] = useState(false);
@@ -331,6 +339,40 @@ export default function VehiclePage({
         syncOfflineEntries();
     }, [fetchVehicle, fetchEntries, fetchTrips, fetchReminders, fetchFavoriteRoutes, syncOfflineEntries]);
 
+    useEffect(() => {
+        if (typeof window !== "undefined" && "Notification" in window) {
+            setNotifPermission(Notification.permission);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (notifCheckedRef.current) return;
+        if (reminders.length === 0) return;
+        if (typeof window === "undefined" || !("Notification" in window)) return;
+        if (Notification.permission !== "granted") return;
+
+        notifCheckedRef.current = true;
+        const today = Date.now();
+
+        reminders
+            .filter(r => !r.done && (!r.triggerType || r.triggerType === "date") && r.dueDate)
+            .forEach(r => {
+                const daysLeft = Math.ceil((new Date(r.dueDate).getTime() - today) / 86400000);
+                if (daysLeft <= 7 && daysLeft >= -30) {
+                    const label = daysLeft < 0
+                        ? `${Math.abs(daysLeft)} dni po terminie!`
+                        : daysLeft === 0
+                            ? "Termin mija dziś!"
+                            : `Za ${daysLeft} dni`;
+                    showReminderNotification(
+                        `🔔 ${r.title}`,
+                        `${label} — ${new Date(r.dueDate).toLocaleDateString("pl-PL")}`,
+                        `reminder-date-${r.id}`
+                    );
+                }
+            });
+    }, [reminders]);
+
     const validateForm = (): boolean => {
         const errors: Record<string, string> = {};
         if (!date) errors.date = "Data jest wymagana.";
@@ -368,6 +410,20 @@ export default function VehiclePage({
             }
 
             toast.success("Tankowanie zostało dodane!");
+
+            const currentOdometer = parseFloat(odometer);
+            const dueByMileage = reminders.filter(
+                r => r.triggerType === "mileage" && !r.done && r.mileageTarget !== undefined && currentOdometer >= r.mileageTarget
+            );
+            for (const r of dueByMileage) {
+                toast.warning(`🔔 Przypomnienie: ${r.title} (${r.mileageTarget?.toLocaleString("pl-PL")} km)`);
+                showReminderNotification(
+                    `🔔 ${r.title}`,
+                    `Osiągnięto ${r.mileageTarget?.toLocaleString("pl-PL")} km — czas na serwis!`,
+                    `reminder-mileage-${r.id}`
+                );
+            }
+
             setOdometer("");
             setLiters("");
             setPricePerLiter("");
@@ -639,18 +695,34 @@ export default function VehiclePage({
 
     const handleAddReminder = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!reminderTitle || !reminderDueDate) { toast.error("Tytuł i data są wymagane."); return; }
+        if (!reminderTitle) { toast.error("Tytuł jest wymagany."); return; }
+        if (reminderTrigger === "date" && !reminderDueDate) { toast.error("Wybierz datę terminu."); return; }
+        if (reminderTrigger === "mileage" && (!reminderMileage || parseFloat(reminderMileage) <= 0)) {
+            toast.error("Podaj docelowy przebieg w km."); return;
+        }
         setSubmittingReminder(true);
         try {
+            const body: Record<string, unknown> = {
+                vehicleId,
+                type: reminderType,
+                title: reminderTitle,
+                triggerType: reminderTrigger,
+            };
+            if (reminderTrigger === "date") {
+                body.dueDate = reminderDueDate;
+            } else {
+                body.mileageTarget = parseFloat(reminderMileage);
+            }
             const res = await fetch("/api/reminders", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ vehicleId, type: reminderType, title: reminderTitle, dueDate: reminderDueDate }),
+                body: JSON.stringify(body),
             });
             if (!res.ok) { toast.error("Nie udało się dodać przypomnienia."); return; }
             toast.success("Przypomnienie dodane!");
             setReminderTitle("");
             setReminderDueDate("");
+            setReminderMileage("");
             fetchReminders();
         } catch { toast.error("Błąd połączenia."); }
         finally { setSubmittingReminder(false); }
@@ -741,9 +813,18 @@ export default function VehiclePage({
         return "🔵";
     };
 
-    const getReminderColor = (dueDate: string, done: boolean) => {
-        if (done) return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
-        const days = Math.ceil((new Date(dueDate).getTime() - Date.now()) / 86400000);
+    const getReminderColor = (reminder: Reminder) => {
+        if (reminder.done) return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+        if (reminder.triggerType === "mileage") {
+            const latestOdo = entries.length > 0 ? Math.max(...entries.map(e => e.odometer)) : 0;
+            const target = reminder.mileageTarget ?? 0;
+            const remaining = target - latestOdo;
+            if (remaining <= 0) return "bg-red-500/10 text-red-400 border-red-500/20";
+            if (remaining <= 2000) return "bg-amber-500/10 text-amber-400 border-amber-500/20";
+            return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+        }
+        if (!reminder.dueDate) return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+        const days = Math.ceil((new Date(reminder.dueDate).getTime() - Date.now()) / 86400000);
         if (days < 0) return "bg-red-500/10 text-red-400 border-red-500/20";
         if (days <= 14) return "bg-amber-500/10 text-amber-400 border-amber-500/20";
         return "bg-blue-500/10 text-blue-400 border-blue-500/20";
@@ -1263,6 +1344,39 @@ export default function VehiclePage({
                 </TabsContent>
 
                 <TabsContent value="reminders" className="space-y-6">
+
+                    {notifPermission !== "granted" && (
+                        <Card className="border-blue-500/30 bg-blue-500/5">
+                            <CardContent className="p-4 flex items-center gap-3">
+                                <span className="text-2xl">🔔</span>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium">Włącz powiadomienia push</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        {notifPermission === "denied"
+                                            ? "Powiadomienia są zablokowane — odblokuj je w ustawieniach przeglądarki."
+                                            : "Otrzymuj alerty o terminach i przebiegu nawet gdy aplikacja jest w tle."}
+                                    </p>
+                                </div>
+                                {notifPermission !== "denied" && (
+                                    <Button size="sm" variant="outline" className="shrink-0 border-blue-500/50 text-blue-400"
+                                        onClick={async () => {
+                                            const perm = await requestNotificationPermission();
+                                            setNotifPermission(perm);
+                                            if (perm === "granted") toast.success("Powiadomienia włączone!");
+                                            else toast.error("Nie udało się włączyć powiadomień.");
+                                        }}>
+                                        Włącz
+                                    </Button>
+                                )}
+                            </CardContent>
+                        </Card>
+                    )}
+                    {notifPermission === "granted" && (
+                        <div className="flex items-center gap-2 text-xs text-emerald-400 px-1">
+                            <span>✅</span> Powiadomienia push są włączone
+                        </div>
+                    )}
+
                     <Card className="border-amber-500/20">
                         <CardHeader className="pb-4">
                             <CardTitle className="text-base flex items-center gap-2">
@@ -1271,20 +1385,68 @@ export default function VehiclePage({
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={handleAddReminder} className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label>Typ terminu</Label>
+                                    <div className="flex rounded-lg border border-border overflow-hidden">
+                                        <button type="button"
+                                            className={`flex-1 py-2 text-sm font-medium transition-colors ${reminderTrigger === "date" ? "bg-amber-500 text-white" : "hover:bg-muted/50"}`}
+                                            onClick={() => setReminderTrigger("date")}>
+                                            📅 Data
+                                        </button>
+                                        <button type="button"
+                                            className={`flex-1 py-2 text-sm font-medium transition-colors ${reminderTrigger === "mileage" ? "bg-amber-500 text-white" : "hover:bg-muted/50"}`}
+                                            onClick={() => setReminderTrigger("mileage")}>
+                                            🛣️ Przebieg (km)
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div className="space-y-2">
                                         <Label>Tytuł</Label>
                                         <Input placeholder="np. Wymiana oleju" value={reminderTitle}
                                             onChange={(e) => setReminderTitle(e.target.value)} />
                                     </div>
-                                    <div className="space-y-2">
-                                        <Label>Termin</Label>
-                                        <Input type="date" value={reminderDueDate}
-                                            onChange={(e) => setReminderDueDate(e.target.value)} />
-                                    </div>
+
+                                    {reminderTrigger === "date" ? (
+                                        <div className="space-y-2">
+                                            <Label>Termin (data)</Label>
+                                            <Input type="date" value={reminderDueDate}
+                                                onChange={(e) => setReminderDueDate(e.target.value)} />
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            <Label>Docelowy przebieg (km)</Label>
+                                            <Input
+                                                type="number" step="1" min="1"
+                                                placeholder="np. 150000"
+                                                value={reminderMileage}
+                                                onChange={(e) => setReminderMileage(e.target.value)} />
+                                            {entries.length > 0 && (() => {
+                                                const latestOdo = Math.max(...entries.map(e => e.odometer));
+                                                const presets = [5000, 10000, 20000, 30000];
+                                                return (
+                                                    <div className="flex flex-wrap gap-1 mt-1">
+                                                        <span className="text-xs text-muted-foreground self-center">+km:</span>
+                                                        {presets.map(p => (
+                                                            <button key={p} type="button"
+                                                                className="text-xs px-2 py-0.5 rounded border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors"
+                                                                onClick={() => setReminderMileage(String(latestOdo + p))}>
+                                                                +{(p / 1000).toFixed(0)}k
+                                                            </button>
+                                                        ))}
+                                                        <span className="text-xs text-muted-foreground self-center ml-1">
+                                                            (teraz: {latestOdo.toLocaleString("pl-PL")} km)
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })()}
+                                        </div>
+                                    )}
                                 </div>
+
                                 <div className="space-y-2">
-                                    <Label>Typ</Label>
+                                    <Label>Kategoria</Label>
                                     <Select value={reminderType} onValueChange={setReminderType}>
                                         <SelectTrigger><SelectValue /></SelectTrigger>
                                         <SelectContent>
@@ -1317,8 +1479,22 @@ export default function VehiclePage({
                         ) : (
                             <div className="space-y-2">
                                 {reminders.map((reminder) => {
-                                    const colorClass = getReminderColor(reminder.dueDate, reminder.done);
-                                    const daysLeft = Math.ceil((new Date(reminder.dueDate).getTime() - Date.now()) / 86400000);
+                                    const colorClass = getReminderColor(reminder);
+                                    const isMileage = reminder.triggerType === "mileage";
+                                    const latestOdo = entries.length > 0 ? Math.max(...entries.map(e => e.odometer)) : 0;
+
+                                    let statusText = "";
+                                    if (isMileage && reminder.mileageTarget !== undefined) {
+                                        const remaining = reminder.mileageTarget - latestOdo;
+                                        if (remaining <= 0) statusText = `(${Math.abs(remaining).toLocaleString("pl-PL")} km po terminie!)`;
+                                        else statusText = `(zostało ${remaining.toLocaleString("pl-PL")} km)`;
+                                    } else if (reminder.dueDate) {
+                                        const daysLeft = Math.ceil((new Date(reminder.dueDate).getTime() - Date.now()) / 86400000);
+                                        if (daysLeft < 0) statusText = `(${Math.abs(daysLeft)} dni po terminie!)`;
+                                        else if (daysLeft === 0) statusText = "(dziś!)";
+                                        else statusText = `(za ${daysLeft} dni)`;
+                                    }
+
                                     return (
                                         <Card key={reminder.id} className={`border ${colorClass}`}>
                                             <CardContent className="p-3 flex items-center gap-3">
@@ -1330,12 +1506,14 @@ export default function VehiclePage({
                                                     <p className={`text-sm font-medium ${reminder.done ? "line-through opacity-60" : ""}`}>
                                                         {REMINDER_TYPE_LABELS[reminder.type] || reminder.type} — {reminder.title}
                                                     </p>
-                                                    <p className="text-xs mt-0.5">
-                                                        {new Date(reminder.dueDate).toLocaleDateString("pl-PL")}
-                                                        {!reminder.done && (
-                                                            <span className="ml-1">
-                                                                {daysLeft < 0 ? `(${Math.abs(daysLeft)} dni po terminie!)` : daysLeft === 0 ? "(dziś!)" : `(za ${daysLeft} dni)`}
-                                                            </span>
+                                                    <p className="text-xs mt-0.5 flex items-center gap-1">
+                                                        {isMileage ? (
+                                                            <>🛣️ {reminder.mileageTarget?.toLocaleString("pl-PL")} km</>
+                                                        ) : (
+                                                            <>📅 {reminder.dueDate ? new Date(reminder.dueDate).toLocaleDateString("pl-PL") : "—"}</>
+                                                        )}
+                                                        {!reminder.done && statusText && (
+                                                            <span className="ml-1 opacity-80">{statusText}</span>
                                                         )}
                                                     </p>
                                                 </div>

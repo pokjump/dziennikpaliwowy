@@ -51,6 +51,8 @@ export async function PUT(
         if (body.type !== undefined) reminder.type = body.type;
         if (body.dueDate !== undefined) reminder.dueDate = body.dueDate;
         if (body.done !== undefined) reminder.done = body.done;
+        if (body.mileageTarget !== undefined) reminder.mileageTarget = body.mileageTarget;
+        if (body.triggerType !== undefined) reminder.triggerType = body.triggerType;
 
         await writeDbAsync(db);
         return NextResponse.json(reminder);
