@@ -5,22 +5,12 @@ import dynamic from "next/dynamic";
 import { GlassCard } from "@/components/ios/GlassCard";
 import { LargeTitleHeader } from "@/components/ios/NavHeader";
 import { LocationPinIcon, SpinnerIcon } from "@/components/ios/icons";
-import { fmtDistance, googleMapsUrl } from "@/lib/geo";
+import { fmtDistance, openNavigation } from "@/lib/geo";
 import type { FuelStation } from "@/lib/types";
 
 const StationsMap = dynamic(() => import("@/components/StationsMap"), { ssr: false });
 
 type Status = "idle" | "locating" | "loading" | "ready" | "error";
-
-function openNavigation(station: FuelStation) {
-  const url = googleMapsUrl(station.lat, station.lon);
-  if (typeof navigator !== "undefined" && navigator.share) {
-    navigator.share({ title: station.name, url }).catch(() => {
-    });
-  } else {
-    window.open(url, "_blank");
-  }
-}
 
 export function StationsScreen() {
   const [status, setStatus] = useState<Status>("idle");
@@ -133,14 +123,14 @@ export function StationsScreen() {
                 stations={stations}
                 onSelectStation={(id) => {
                   const station = stations.find((s) => s.id === id);
-                  if (station) openNavigation(station);
+                  if (station) openNavigation(station.lat, station.lon, station.name);
                 }}
               />
 
               {stations.map((station) => (
                 <GlassCard
                   key={station.id}
-                  onClick={() => openNavigation(station)}
+                  onClick={() => openNavigation(station.lat, station.lon, station.name)}
                   className="flex items-center gap-3.5 px-4 py-3.5"
                 >
                   <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
