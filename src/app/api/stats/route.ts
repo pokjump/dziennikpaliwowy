@@ -25,8 +25,6 @@ export async function GET(request: NextRequest) {
             return entryYear === year;
         });
 
-        const trips = db.trips.filter((t) => vehicleIds.has(t.vehicleId));
-
         const totalCost = yearEntries.reduce((sum, e) => sum + e.totalCost, 0);
         const totalLiters = yearEntries.reduce((sum, e) => sum + e.liters, 0);
         const entriesWithConsumption = yearEntries.filter((e) => e.consumption !== null);
@@ -132,7 +130,6 @@ export async function GET(request: NextRequest) {
             avgConsumption: avgConsumption !== null ? Math.round(avgConsumption * 100) / 100 : null,
             avgPricePerLiter: avgPricePerLiter !== null ? Math.round(avgPricePerLiter * 100) / 100 : null,
             totalEntries: yearEntries.length,
-            totalTrips: trips.filter((t) => new Date(t.date).getFullYear() === year).length,
             months,
             vehicleStats,
         });

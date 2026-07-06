@@ -18,8 +18,6 @@ export async function DELETE(
 
     db.vehicles.splice(vehicleIndex, 1);
     db.fuelEntries = db.fuelEntries.filter((e) => e.vehicleId !== id);
-    db.trips = db.trips.filter((t) => t.vehicleId !== id);
-    db.favoriteRoutes = db.favoriteRoutes.filter((r) => r.vehicleId !== id);
     db.reminders = db.reminders.filter((r) => r.vehicleId !== id);
     await writeDbAsync(db);
 

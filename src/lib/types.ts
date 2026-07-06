@@ -25,35 +25,6 @@ export interface FuelEntry {
   createdAt: string;
 }
 
-export interface Coords {
-  lat: number;
-  lng: number;
-}
-
-export interface Trip {
-  id: string;
-  vehicleId: string;
-  date: string;
-  startAddress: string;
-  endAddress: string;
-  startCoords: Coords;
-  endCoords: Coords;
-  waypoints: { address: string; coords: Coords }[];
-  distanceKm: number;
-  durationMin: number;
-  estimatedFuelCost: number | null;
-  routeGeometry: string;
-  createdAt: string;
-}
-
-export interface FavoriteRoute {
-  id: string;
-  vehicleId: string;
-  name: string;
-  points: { address: string; coords: Coords }[];
-  createdAt: string;
-}
-
 export type ReminderType = "przegląd" | "wymiana_oleju" | "ubezpieczenie" | "rejestracja" | "inne";
 export type ReminderTrigger = "date" | "mileage";
 
@@ -79,7 +50,5 @@ export interface FuelPrices {
 export interface Database {
   vehicles: Vehicle[];
   fuelEntries: FuelEntry[];
-  trips: Trip[];
-  favoriteRoutes: FavoriteRoute[];
   reminders: Reminder[];
 }

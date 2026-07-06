@@ -5,16 +5,14 @@ import { SegmentedControl } from "@/components/ios/SegmentedControl";
 import { ChevronLeftIcon, EllipsisIcon, PlusIcon } from "@/components/ios/icons";
 import { FUEL_BG, FUEL_FG, FUEL_LABEL } from "@/lib/fuel-colors";
 import { FuelTab } from "./FuelTab";
-import { TripsTab } from "./TripsTab";
 import { RemindersTab } from "./RemindersTab";
-import type { FuelEntry, Reminder, Trip, Vehicle } from "@/lib/types";
+import type { FuelEntry, Reminder, Vehicle } from "@/lib/types";
 
-export type VehicleTab = "fuel" | "trips" | "reminders";
+export type VehicleTab = "fuel" | "reminders";
 
 export function VehicleScreen({
   vehicle,
   entries,
-  trips,
   reminders,
   activeTab,
   isOffline,
@@ -24,14 +22,12 @@ export function VehicleScreen({
   onAdd,
   onOpenActions,
   onEditEntry,
-  onDeleteTrip,
   onToggleReminder,
   onDeleteReminder,
   onEnableNotifications,
 }: {
   vehicle: Vehicle;
   entries: FuelEntry[];
-  trips: Trip[];
   reminders: Reminder[];
   activeTab: VehicleTab;
   isOffline: boolean;
@@ -41,7 +37,6 @@ export function VehicleScreen({
   onAdd: () => void;
   onOpenActions: () => void;
   onEditEntry: (entry: FuelEntry) => void;
-  onDeleteTrip: (trip: Trip) => void;
   onToggleReminder: (reminder: Reminder) => void;
   onDeleteReminder: (reminder: Reminder) => void;
   onEnableNotifications: () => void;
@@ -97,7 +92,6 @@ export function VehicleScreen({
         <SegmentedControl
           options={[
             { value: "fuel", label: "Tankowania" },
-            { value: "trips", label: "Podróże" },
             { value: "reminders", label: "Przypomnienia" },
           ]}
           value={activeTab}
@@ -106,7 +100,6 @@ export function VehicleScreen({
       </div>
 
       {activeTab === "fuel" && <FuelTab entries={entries} isDual={isDual} onEditEntry={onEditEntry} />}
-      {activeTab === "trips" && <TripsTab trips={trips} onDeleteTrip={onDeleteTrip} />}
       {activeTab === "reminders" && (
         <RemindersTab
           reminders={reminders}

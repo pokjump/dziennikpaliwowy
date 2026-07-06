@@ -34,7 +34,6 @@ export interface Stats {
   avgConsumption: number | null;
   avgPricePerLiter: number | null;
   totalEntries: number;
-  totalTrips: number;
   months: MonthStat[];
   vehicleStats: VehicleStat[];
 }
@@ -280,14 +279,10 @@ export function DashboardScreen({
             </div>
           )}
 
-          <div className="mx-4 grid grid-cols-3 gap-3">
+          <div className="mx-4 grid grid-cols-2 gap-3">
             <GlassCard className="rounded-[18px] p-3 text-center">
               <div className="text-[19px] font-bold tabular-nums">{stats.totalEntries}</div>
               <div className="mt-0.5 text-[11px] text-white/50">Tankowań</div>
-            </GlassCard>
-            <GlassCard className="rounded-[18px] p-3 text-center">
-              <div className="text-[19px] font-bold tabular-nums">{stats.totalTrips}</div>
-              <div className="mt-0.5 text-[11px] text-white/50">Podróży</div>
             </GlassCard>
             <GlassCard className="rounded-[18px] p-3 text-center">
               <div className="text-[19px] font-bold tabular-nums">

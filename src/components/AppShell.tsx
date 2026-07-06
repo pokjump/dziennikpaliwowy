@@ -10,19 +10,17 @@ import { DashboardScreen, type Stats } from "@/components/screens/DashboardScree
 import { VehicleScreen, type VehicleTab } from "@/components/screens/VehicleScreen";
 import { VehicleFormSheet, type VehicleFormValues } from "@/components/sheets/VehicleFormSheet";
 import { FuelFormSheet, type FuelFormValues } from "@/components/sheets/FuelFormSheet";
-import { TripFormSheet, type TripFormValues } from "@/components/sheets/TripFormSheet";
 import { ReminderFormSheet, type ReminderFormValues } from "@/components/sheets/ReminderFormSheet";
 import { getOfflineEntries, saveOfflineEntry, clearOfflineEntry } from "@/lib/idb";
 import { requestNotificationPermission, showReminderNotification } from "@/lib/sw-register";
 import { exportEntriesToCsv, exportEntriesToExcel } from "@/lib/export";
-import type { Coords, FavoriteRoute, FuelEntry, FuelPrices, Reminder, Trip, Vehicle } from "@/lib/types";
+import type { FuelEntry, FuelPrices, Reminder, Vehicle } from "@/lib/types";
 
 type SheetState =
   | { type: "vehicleForm"; vehicle: Vehicle | null }
   | { type: "vehicleActions"; vehicle: Vehicle }
   | { type: "exportChoice"; vehicle: Vehicle }
   | { type: "fuelForm"; entry: FuelEntry | null }
-  | { type: "tripForm" }
   | { type: "reminderForm" }
   | null;
 
@@ -36,9 +34,7 @@ export function AppShell({
   const [tab, setTab] = useState<AppTab>(initialTab);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [entriesByVehicle, setEntriesByVehicle] = useState<Record<string, FuelEntry[]>>({});
-  const [tripsByVehicle, setTripsByVehicle] = useState<Record<string, Trip[]>>({});
   const [remindersByVehicle, setRemindersByVehicle] = useState<Record<string, Reminder[]>>({});
-  const [favoritesByVehicle, setFavoritesByVehicle] = useState<Record<string, FavoriteRoute[]>>({});
   const [fuelPrices, setFuelPrices] = useState<FuelPrices | null>(null);
 
   const [pushedVehicleId, setPushedVehicleId] = useState<string | null>(initialVehicleId);
@@ -87,22 +83,13 @@ export function AppShell({
   const fetchVehicleExtras = useCallback(
     async (vehicleId: string) => {
       try {
-        const [entriesRes, tripsRes, remindersRes, favRes] = await Promise.all([
+        const [entriesRes, remindersRes] = await Promise.all([
           fetch(`/api/fuel-entries?vehicleId=${vehicleId}`),
-          fetch(`/api/trips?vehicleId=${vehicleId}`),
           fetch(`/api/reminders?vehicleId=${vehicleId}`),
-          fetch(`/api/favorite-routes?vehicleId=${vehicleId}`),
         ]);
-        const [entries, trips, reminders, favorites] = await Promise.all([
-          entriesRes.json(),
-          tripsRes.json(),
-          remindersRes.json(),
-          favRes.json(),
-        ]);
+        const [entries, reminders] = await Promise.all([entriesRes.json(), remindersRes.json()]);
         setEntriesByVehicle((prev) => ({ ...prev, [vehicleId]: entries }));
-        setTripsByVehicle((prev) => ({ ...prev, [vehicleId]: trips }));
         setRemindersByVehicle((prev) => ({ ...prev, [vehicleId]: reminders }));
-        setFavoritesByVehicle((prev) => ({ ...prev, [vehicleId]: favorites }));
       } catch {
         showToast("Nie udało się pobrać danych pojazdu.", "error");
       }
@@ -357,79 +344,6 @@ export function AppShell({
     });
   };
 
-  const handleSubmitTripForm = async (values: TripFormValues) => {
-    if (!pushedVehicleId) return;
-    try {
-      const res = await fetch("/api/trips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, vehicleId: pushedVehicleId }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(data.error || "Błąd dodawania podróży.", "error");
-        return;
-      }
-      showToast("Podróż została dodana!");
-      setSheet(null);
-      fetchVehicleExtras(pushedVehicleId);
-    } catch {
-      showToast("Błąd połączenia z serwerem.", "error");
-    }
-  };
-
-  const confirmDeleteTrip = (trip: Trip) => {
-    setAlert({
-      title: "Usunąć podróż?",
-      message: "Ta podróż zostanie trwale usunięta.",
-      confirmLabel: "Usuń",
-      onConfirm: async () => {
-        try {
-          const res = await fetch(`/api/trips/${trip.id}`, { method: "DELETE" });
-          if (!res.ok) {
-            showToast("Nie udało się usunąć podróży.", "error");
-            return;
-          }
-          showToast("Podróż została usunięta.");
-          if (pushedVehicleId) fetchVehicleExtras(pushedVehicleId);
-        } catch {
-          showToast("Błąd połączenia z serwerem.", "error");
-        } finally {
-          setAlert(null);
-        }
-      },
-    });
-  };
-
-  const handleSaveFavorite = async (name: string, points: { address: string; coords: Coords }[]) => {
-    if (!pushedVehicleId) return;
-    try {
-      const res = await fetch("/api/favorite-routes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vehicleId: pushedVehicleId, name, points }),
-      });
-      if (!res.ok) {
-        showToast("Nie udało się zapisać trasy.", "error");
-        return;
-      }
-      showToast("Trasa zapisana!");
-      fetchVehicleExtras(pushedVehicleId);
-    } catch {
-      showToast("Błąd połączenia z serwerem.", "error");
-    }
-  };
-
-  const handleDeleteFavorite = async (id: string) => {
-    if (!pushedVehicleId) return;
-    try {
-      await fetch(`/api/favorite-routes/${id}`, { method: "DELETE" });
-      fetchVehicleExtras(pushedVehicleId);
-    } catch {
-      showToast("Błąd połączenia z serwerem.", "error");
-    }
-  };
-
   const handleSubmitReminderForm = async (values: ReminderFormValues) => {
     if (!pushedVehicleId) return;
     try {
@@ -512,7 +426,6 @@ export function AppShell({
 
   const handleAddForActiveTab = () => {
     if (vehicleTab === "fuel") setSheet({ type: "fuelForm", entry: null });
-    else if (vehicleTab === "trips") setSheet({ type: "tripForm" });
     else setSheet({ type: "reminderForm" });
   };
 
@@ -553,7 +466,6 @@ export function AppShell({
           <VehicleScreen
             vehicle={pushedVehicle}
             entries={pushedEntries}
-            trips={tripsByVehicle[pushedVehicle.id] || []}
             reminders={remindersByVehicle[pushedVehicle.id] || []}
             activeTab={vehicleTab}
             isOffline={isOffline}
@@ -563,7 +475,6 @@ export function AppShell({
             onAdd={handleAddForActiveTab}
             onOpenActions={() => setSheet({ type: "vehicleActions", vehicle: pushedVehicle })}
             onEditEntry={(entry) => setSheet({ type: "fuelForm", entry })}
-            onDeleteTrip={confirmDeleteTrip}
             onToggleReminder={toggleReminder}
             onDeleteReminder={confirmDeleteReminder}
             onEnableNotifications={handleEnableNotifications}
@@ -620,15 +531,6 @@ export function AppShell({
             onDelete={
               sheet && sheet.type === "fuelForm" && sheet.entry ? () => confirmDeleteFuelEntry(sheet.entry as FuelEntry) : undefined
             }
-          />
-
-          <TripFormSheet
-            open={sheet !== null && sheet.type === "tripForm"}
-            favoriteRoutes={favoritesByVehicle[pushedVehicle.id] || []}
-            onClose={() => setSheet(null)}
-            onSubmit={handleSubmitTripForm}
-            onSaveFavorite={handleSaveFavorite}
-            onDeleteFavorite={handleDeleteFavorite}
           />
 
           <ReminderFormSheet
