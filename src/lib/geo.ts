@@ -22,26 +22,18 @@ export function googleMapsUrl(lat: number, lon: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
 }
 
-function appleMapsUrl(lat: number, lon: number): string {
+export function appleMapsUrl(lat: number, lon: number): string {
   return `https://maps.apple.com/?daddr=${lat},${lon}&dirflg=d`;
 }
 
-function geoUri(lat: number, lon: number, label: string): string {
-  return `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(label)})`;
+export function wazeUrl(lat: number, lon: number): string {
+  return `https://waze.com/ul?ll=${lat},${lon}&navigate=yes`;
 }
 
-export function openNavigation(lat: number, lon: number, label: string): void {
-  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+export function isAndroid(): boolean {
+  return typeof navigator !== "undefined" && /Android/.test(navigator.userAgent);
+}
 
-  if (/iPad|iPhone|iPod/.test(ua)) {
-    window.location.href = appleMapsUrl(lat, lon);
-    return;
-  }
-
-  if (/Android/.test(ua)) {
-    window.location.href = geoUri(lat, lon, label);
-    return;
-  }
-
-  window.open(googleMapsUrl(lat, lon), "_blank");
+export function openNavigationAndroid(lat: number, lon: number, label: string): void {
+  window.location.href = `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(label)})`;
 }

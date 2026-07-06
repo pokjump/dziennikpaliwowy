@@ -4,8 +4,9 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { GlassCard } from "@/components/ios/GlassCard";
 import { LargeTitleHeader } from "@/components/ios/NavHeader";
+import { Sheet, ActionSheetItem } from "@/components/ios/Sheet";
 import { LocationPinIcon, SpinnerIcon } from "@/components/ios/icons";
-import { fmtDistance, openNavigation } from "@/lib/geo";
+import { appleMapsUrl, fmtDistance, googleMapsUrl, isAndroid, openNavigationAndroid, wazeUrl } from "@/lib/geo";
 import type { FuelStation } from "@/lib/types";
 
 const StationsMap = dynamic(() => import("@/components/StationsMap"), { ssr: false });
@@ -17,6 +18,15 @@ export function StationsScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [origin, setOrigin] = useState<{ lat: number; lon: number } | null>(null);
+  const [selected, setSelected] = useState<FuelStation | null>(null);
+
+  const handleStationTap = (station: FuelStation) => {
+    if (isAndroid()) {
+      openNavigationAndroid(station.lat, station.lon, station.name);
+    } else {
+      setSelected(station);
+    }
+  };
 
   const findStations = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -123,14 +133,14 @@ export function StationsScreen() {
                 stations={stations}
                 onSelectStation={(id) => {
                   const station = stations.find((s) => s.id === id);
-                  if (station) openNavigation(station.lat, station.lon, station.name);
+                  if (station) handleStationTap(station);
                 }}
               />
 
               {stations.map((station) => (
                 <GlassCard
                   key={station.id}
-                  onClick={() => openNavigation(station.lat, station.lon, station.name)}
+                  onClick={() => handleStationTap(station)}
                   className="flex items-center gap-3.5 px-4 py-3.5"
                 >
                   <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
@@ -172,6 +182,36 @@ export function StationsScreen() {
           )}
         </div>
       )}
+
+      <Sheet open={selected !== null} title={selected?.name || "Otwórz w..."} onClose={() => setSelected(null)}>
+        {selected && (
+          <>
+            <ActionSheetItem
+              label="Apple Maps"
+              onClick={() => {
+                window.location.href = appleMapsUrl(selected.lat, selected.lon);
+                setSelected(null);
+              }}
+            />
+            <ActionSheetItem
+              label="Google Maps"
+              onClick={() => {
+                window.location.href = googleMapsUrl(selected.lat, selected.lon);
+                setSelected(null);
+              }}
+              hasBorder
+            />
+            <ActionSheetItem
+              label="Waze"
+              onClick={() => {
+                window.location.href = wazeUrl(selected.lat, selected.lon);
+                setSelected(null);
+              }}
+              hasBorder
+            />
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }
