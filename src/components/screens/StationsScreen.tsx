@@ -4,21 +4,29 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { GlassCard } from "@/components/ios/GlassCard";
 import { LargeTitleHeader } from "@/components/ios/NavHeader";
-import { Sheet, ActionSheetItem } from "@/components/ios/Sheet";
 import { LocationPinIcon, SpinnerIcon } from "@/components/ios/icons";
-import { appleMapsUrl, fmtDistance, googleMapsUrl, wazeUrl } from "@/lib/geo";
+import { fmtDistance, googleMapsUrl } from "@/lib/geo";
 import type { FuelStation } from "@/lib/types";
 
 const StationsMap = dynamic(() => import("@/components/StationsMap"), { ssr: false });
 
 type Status = "idle" | "locating" | "loading" | "ready" | "error";
 
+function openNavigation(station: FuelStation) {
+  const url = googleMapsUrl(station.lat, station.lon);
+  if (typeof navigator !== "undefined" && navigator.share) {
+    navigator.share({ title: station.name, url }).catch(() => {
+    });
+  } else {
+    window.open(url, "_blank");
+  }
+}
+
 export function StationsScreen() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [origin, setOrigin] = useState<{ lat: number; lon: number } | null>(null);
-  const [selected, setSelected] = useState<FuelStation | null>(null);
 
   const findStations = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -123,14 +131,16 @@ export function StationsScreen() {
               <StationsMap
                 origin={origin}
                 stations={stations}
-                selectedId={selected?.id ?? null}
-                onSelectStation={(id) => setSelected(stations.find((s) => s.id === id) || null)}
+                onSelectStation={(id) => {
+                  const station = stations.find((s) => s.id === id);
+                  if (station) openNavigation(station);
+                }}
               />
 
               {stations.map((station) => (
                 <GlassCard
                   key={station.id}
-                  onClick={() => setSelected(station)}
+                  onClick={() => openNavigation(station)}
                   className="flex items-center gap-3.5 px-4 py-3.5"
                 >
                   <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
@@ -172,16 +182,6 @@ export function StationsScreen() {
           )}
         </div>
       )}
-
-      <Sheet open={selected !== null} title={selected?.name || ""} onClose={() => setSelected(null)}>
-        {selected && (
-          <>
-            <ActionSheetItem label="Otwórz w Google Maps" onClick={() => window.open(googleMapsUrl(selected.lat, selected.lon), "_blank")} />
-            <ActionSheetItem label="Otwórz w Apple Maps" onClick={() => window.open(appleMapsUrl(selected.lat, selected.lon), "_blank")} hasBorder />
-            <ActionSheetItem label="Otwórz w Waze" onClick={() => window.open(wazeUrl(selected.lat, selected.lon), "_blank")} hasBorder />
-          </>
-        )}
-      </Sheet>
     </div>
   );
 }
