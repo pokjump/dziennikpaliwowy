@@ -136,6 +136,36 @@ export function DashboardTabIcon({ color }: { color: string }) {
   );
 }
 
+export function StationsTabIcon({ color }: { color: string }) {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <path
+        d="M12 21s7-7.58 7-12A7 7 0 0 0 5 9c0 4.42 7 12 7 12z"
+        stroke={color}
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="9" r="2.3" stroke={color} strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+export function LocationPinIcon({ color = "#FF9F0A", size = 20 }: { color?: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M12 21s7-7.58 7-12A7 7 0 0 0 5 9c0 4.42 7 12 7 12z"
+        stroke={color}
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="9" r="2.3" stroke={color} strokeWidth="1.7" />
+    </svg>
+  );
+}
+
 export function CameraIcon({ color = "rgba(255,255,255,0.85)", size = 19 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={(size * 17) / 19} viewBox="0 0 22 19" fill="none">

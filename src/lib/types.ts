@@ -47,6 +47,15 @@ export interface FuelPrices {
   lastUpdated?: string;
 }
 
+export interface FuelStation {
+  id: string;
+  lat: number;
+  lon: number;
+  name: string;
+  brand: string | null;
+  address: string | null;
+}
+
 export interface Database {
   vehicles: Vehicle[];
   fuelEntries: FuelEntry[];

@@ -7,6 +7,7 @@ import { Toast, type ToastState } from "@/components/ios/Toast";
 import { AlertDialog, type AlertState } from "@/components/ios/AlertDialog";
 import { GarageScreen } from "@/components/screens/GarageScreen";
 import { DashboardScreen, type Stats } from "@/components/screens/DashboardScreen";
+import { StationsScreen } from "@/components/screens/StationsScreen";
 import { VehicleScreen, type VehicleTab } from "@/components/screens/VehicleScreen";
 import { VehicleFormSheet, type VehicleFormValues } from "@/components/sheets/VehicleFormSheet";
 import { FuelFormSheet, type FuelFormValues } from "@/components/sheets/FuelFormSheet";
@@ -462,6 +463,7 @@ export function AppShell({
             onChangeYear={setDashboardYear}
           />
         )}
+        {!pushedVehicle && tab === "stations" && <StationsScreen />}
         {pushedVehicle && (
           <VehicleScreen
             vehicle={pushedVehicle}
