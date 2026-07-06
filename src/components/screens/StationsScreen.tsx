@@ -1,24 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { GlassCard } from "@/components/ios/GlassCard";
 import { LargeTitleHeader } from "@/components/ios/NavHeader";
 import { Sheet, ActionSheetItem } from "@/components/ios/Sheet";
 import { LocationPinIcon, SpinnerIcon } from "@/components/ios/icons";
-import { appleMapsUrl, fmtDistance, googleMapsUrl, haversineKm, wazeUrl } from "@/lib/geo";
+import { appleMapsUrl, fmtDistance, googleMapsUrl, wazeUrl } from "@/lib/geo";
 import type { FuelStation } from "@/lib/types";
 
-type Status = "idle" | "locating" | "loading" | "ready" | "error";
+const StationsMap = dynamic(() => import("@/components/StationsMap"), { ssr: false });
 
-interface StationWithDistance extends FuelStation {
-  distanceKm: number;
-}
+type Status = "idle" | "locating" | "loading" | "ready" | "error";
 
 export function StationsScreen() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [stations, setStations] = useState<StationWithDistance[]>([]);
-  const [selected, setSelected] = useState<StationWithDistance | null>(null);
+  const [stations, setStations] = useState<FuelStation[]>([]);
+  const [origin, setOrigin] = useState<{ lat: number; lon: number } | null>(null);
+  const [selected, setSelected] = useState<FuelStation | null>(null);
 
   const findStations = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -33,6 +33,7 @@ export function StationsScreen() {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude } = position.coords;
+        setOrigin({ lat: latitude, lon: longitude });
         setStatus("loading");
         try {
           const res = await fetch(`/api/stations?lat=${latitude}&lon=${longitude}&radius=5000`);
@@ -42,10 +43,7 @@ export function StationsScreen() {
             setErrorMsg(data.error || "Nie udało się pobrać stacji paliw.");
             return;
           }
-          const withDistance: StationWithDistance[] = (data as FuelStation[])
-            .map((s) => ({ ...s, distanceKm: haversineKm({ lat: latitude, lon: longitude }, { lat: s.lat, lon: s.lon }) }))
-            .sort((a, b) => a.distanceKm - b.distanceKm);
-          setStations(withDistance);
+          setStations(data as FuelStation[]);
           setStatus("ready");
         } catch {
           setStatus("error");
@@ -113,7 +111,7 @@ export function StationsScreen() {
         </div>
       )}
 
-      {status === "ready" && (
+      {status === "ready" && origin && (
         <div className="flex flex-col gap-3 px-4 pt-1">
           {stations.length === 0 ? (
             <div className="mt-6 rounded-[22px] border border-dashed border-white/[0.16] px-6 py-11 text-center">
@@ -121,24 +119,56 @@ export function StationsScreen() {
               <div className="mt-1 text-[14px] text-white/60">Spróbuj zwiększyć zasięg wyszukiwania.</div>
             </div>
           ) : (
-            stations.map((station) => (
-              <GlassCard
-                key={station.id}
-                onClick={() => setSelected(station)}
-                className="flex items-center gap-3.5 px-4 py-3.5"
-              >
-                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
-                  <LocationPinIcon />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[16px] font-semibold">{station.name}</div>
-                  {station.address && <div className="mt-0.5 truncate text-[13px] text-white/55">{station.address}</div>}
-                </div>
-                <div className="flex-shrink-0 text-[14px] font-semibold tabular-nums text-[#FF9F0A]">
-                  {fmtDistance(station.distanceKm)}
-                </div>
-              </GlassCard>
-            ))
+            <>
+              <StationsMap
+                origin={origin}
+                stations={stations}
+                selectedId={selected?.id ?? null}
+                onSelectStation={(id) => setSelected(stations.find((s) => s.id === id) || null)}
+              />
+
+              {stations.map((station) => (
+                <GlassCard
+                  key={station.id}
+                  onClick={() => setSelected(station)}
+                  className="flex items-center gap-3.5 px-4 py-3.5"
+                >
+                  <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
+                    <LocationPinIcon />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[16px] font-semibold">{station.name}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      {station.address && <span className="truncate text-[13px] text-white/55">{station.address}</span>}
+                      {station.is24h && (
+                        <span className="rounded-full bg-[rgba(48,209,88,0.14)] px-[7px] py-0.5 text-[10px] font-semibold text-[#30D158]">
+                          24/7
+                        </span>
+                      )}
+                      {station.services.includes("lpg") && (
+                        <span className="rounded-full bg-[rgba(48,209,88,0.14)] px-[7px] py-0.5 text-[10px] font-semibold text-[#30D158]">
+                          LPG
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex-shrink-0 text-[14px] font-semibold tabular-nums text-[#FF9F0A]">
+                    {fmtDistance(station.distanceKm)}
+                  </div>
+                </GlassCard>
+              ))}
+
+              <div className="px-2 pb-2 pt-1 text-center text-[11px] leading-[15px] text-white/35">
+                Źródło:{" "}
+                <a href="https://benzynamapa.pl" target="_blank" rel="noopener noreferrer" className="underline">
+                  BenzynaMAPA.pl
+                </a>{" "}
+                +{" "}
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">
+                  OpenStreetMap
+                </a>
+              </div>
+            </>
           )}
         </div>
       )}

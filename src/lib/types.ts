@@ -54,6 +54,9 @@ export interface FuelStation {
   name: string;
   brand: string | null;
   address: string | null;
+  services: string[];
+  is24h: boolean;
+  distanceKm: number;
 }
 
 export interface Database {
