@@ -124,3 +124,74 @@
     @apply bg-background text-foreground;
   }
 }
+
+html, body {
+  background: #0a0a0c;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+}
+
+input, select {
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+
+input:focus {
+  outline: none;
+}
+
+input::placeholder {
+  color: rgba(235, 235, 245, 0.3);
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.5;
+}
+
+@keyframes vslide {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes sheetup {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popin {
+  from { opacity: 0; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes toastin {
+  0% { opacity: 0; transform: translateY(-24px) scale(0.9); }
+  60% { transform: translateY(3px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes screenin {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes spin-ios {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes barup {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}

@@ -72,16 +72,18 @@ export async function POST(request: Request) {
             );
         }
 
-        const vehicleEntries = db.fuelEntries
-            .filter((e) => e.vehicleId === vehicleId)
+        const entryFuelType = fuelType || vehicle.fuelType;
+
+        const sameFuelEntries = db.fuelEntries
+            .filter((e) => e.vehicleId === vehicleId && e.fuelType === entryFuelType)
             .sort((a, b) => a.odometer - b.odometer);
 
-        if (vehicleEntries.length > 0) {
-            const lastEntry = vehicleEntries[vehicleEntries.length - 1];
+        if (sameFuelEntries.length > 0) {
+            const lastEntry = sameFuelEntries[sameFuelEntries.length - 1];
             if (odometerNum <= lastEntry.odometer) {
                 return NextResponse.json(
                     {
-                        error: `Stan licznika (${odometerNum} km) musi być wyższy niż przy ostatnim tankowaniu (${lastEntry.odometer} km).`,
+                        error: `Stan licznika (${odometerNum} km) musi być wyższy niż przy ostatnim tankowaniu tego paliwa (${lastEntry.odometer} km).`,
                     },
                     { status: 400 }
                 );
@@ -91,11 +93,7 @@ export async function POST(request: Request) {
         let consumption: number | null = null;
         const isFullTank = fullTank === true;
 
-        if (isFullTank && vehicleEntries.length > 0) {
-            const sameFuelEntries = vehicleEntries.filter(
-                (e) => e.fuelType === (fuelType || vehicle.fuelType)
-            );
-
+        if (isFullTank && sameFuelEntries.length > 0) {
             const lastFullTank = [...sameFuelEntries].reverse().find((e) => e.fullTank);
 
             if (lastFullTank) {
@@ -111,8 +109,6 @@ export async function POST(request: Request) {
         }
 
         const totalCost = Math.round(litersNum * priceNum * 100) / 100;
-
-        const entryFuelType = fuelType || vehicle.fuelType;
 
         const entry = {
             id: crypto.randomUUID(),

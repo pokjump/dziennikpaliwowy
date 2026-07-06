@@ -69,6 +69,13 @@ export interface Reminder {
   mileageTarget?: number;
 }
 
+export interface FuelPrices {
+  benzyna95: number | null;
+  diesel: number | null;
+  lpg: number | null;
+  lastUpdated?: string;
+}
+
 export interface Database {
   vehicles: Vehicle[];
   fuelEntries: FuelEntry[];

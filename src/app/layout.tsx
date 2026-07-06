@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { Toaster } from "@/components/ui/sonner";
-import Link from "next/link";
-import { registerServiceWorker } from "@/lib/sw-register";
 import Script from "next/script";
 import "./globals.css";
 
@@ -28,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: "#10b981",
+  themeColor: "#0a0a0c",
 };
 
 export default function RootLayout({
@@ -52,26 +49,7 @@ export default function RootLayout({
                }
             `}
         </Script>
-        <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
-          <div className="mx-auto flex h-14 max-w-3xl items-center px-4">
-            <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <span className="text-lg">⛽</span>
-              <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
-                Dzienniczek Paliwowy
-              </span>
-            </Link>
-            <nav className="ml-auto flex items-center gap-1">
-              <Link href="/" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors">
-                🚗 Garaż
-              </Link>
-              <Link href="/dashboard" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors">
-                📊 Dashboard
-              </Link>
-            </nav>
-          </div>
-        </header>
-        <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
-        <Toaster richColors position="top-center" />
+        {children}
       </body>
     </html>
   );
