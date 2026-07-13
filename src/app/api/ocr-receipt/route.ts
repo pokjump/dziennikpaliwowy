@@ -6,6 +6,14 @@ export const dynamic = "force-dynamic";
 const MODEL = process.env.OPENAI_OCR_MODEL || "gpt-4o-mini";
 const VALID_FUEL_TYPES = new Set(["benzyna", "diesel", "lpg"]);
 
+const ALLOWED_DISCOUNTS_PLN = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5];
+
+function snapDiscountPerLiter(rawDiscountPerLiter: number): number {
+  return ALLOWED_DISCOUNTS_PLN.reduce((closest, candidate) =>
+    Math.abs(candidate - rawDiscountPerLiter) < Math.abs(closest - rawDiscountPerLiter) ? candidate : closest
+  );
+}
+
 const RECEIPT_SCHEMA = {
   name: "receipt_data",
   strict: true,
@@ -27,14 +35,15 @@ const RECEIPT_SCHEMA = {
       },
       pricePerLiter: {
         type: ["number", "null"],
-        description: "Standardowa (regularna) cena za litr w PLN, przed ewentualnym rabatem.",
+        description: "Standardowa (regularna) cena za litr w PLN, przed ewentualnym rabatem — cena z cennika/ceny jednostkowej pozycji.",
       },
-      discountedPricePerLiter: {
+      totalDiscountAmount: {
         type: ["number", "null"],
-        description: "Obniżona cena za litr w PLN, jeśli paragon pokazuje rabat/obniżkę. Null, jeśli brak rabatu.",
+        description:
+          "Łączna kwota rabatu/obniżki w PLN widoczna na paragonie (np. pozycja 'Rabat', 'Obniżka', 'Upust' jako kwota od całości zakupu, nie cena za litr). Null, jeśli paragon nie pokazuje żadnego rabatu.",
       },
     },
-    required: ["date", "fuelType", "liters", "pricePerLiter", "discountedPricePerLiter"],
+    required: ["date", "fuelType", "liters", "pricePerLiter", "totalDiscountAmount"],
     additionalProperties: false,
   },
 } as const;
@@ -73,7 +82,7 @@ export async function POST(req: NextRequest) {
           content: [
             {
               type: "text",
-              text: "Odczytaj z tego paragonu: datę zakupu, rodzaj paliwa, ilość litrów, cenę za litr oraz obniżoną cenę za litr (jeśli paragon pokazuje rabat/obniżkę względem ceny standardowej).",
+              text: "Odczytaj z tego paragonu: datę zakupu, rodzaj paliwa, ilość litrów, standardową cenę za litr oraz — jeśli występuje — łączną kwotę rabatu/obniżki w PLN (nie cenę za litr po rabacie, tylko kwotę obniżki od całości zakupu, np. z pozycji 'Rabat' lub 'Obniżka').",
             },
             { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } },
           ],
@@ -88,15 +97,23 @@ export async function POST(req: NextRequest) {
 
     const parsed = JSON.parse(raw);
 
+    const liters = typeof parsed.liters === "number" && parsed.liters > 0 ? parsed.liters : null;
+    const pricePerLiter = typeof parsed.pricePerLiter === "number" && parsed.pricePerLiter > 0 ? parsed.pricePerLiter : null;
+    const totalDiscountAmount =
+      typeof parsed.totalDiscountAmount === "number" && parsed.totalDiscountAmount > 0 ? parsed.totalDiscountAmount : null;
+
+    let discountedPricePerLiter: number | null = null;
+    if (totalDiscountAmount && liters && pricePerLiter) {
+      const discountPerLiter = snapDiscountPerLiter(totalDiscountAmount / liters);
+      discountedPricePerLiter = Math.round((pricePerLiter - discountPerLiter) * 100) / 100;
+    }
+
     return NextResponse.json({
       date: typeof parsed.date === "string" ? parsed.date : null,
       fuelType: VALID_FUEL_TYPES.has(parsed.fuelType) ? parsed.fuelType : null,
-      liters: typeof parsed.liters === "number" && parsed.liters > 0 ? parsed.liters : null,
-      pricePerLiter: typeof parsed.pricePerLiter === "number" && parsed.pricePerLiter > 0 ? parsed.pricePerLiter : null,
-      discountedPricePerLiter:
-        typeof parsed.discountedPricePerLiter === "number" && parsed.discountedPricePerLiter > 0
-          ? parsed.discountedPricePerLiter
-          : null,
+      liters,
+      pricePerLiter,
+      discountedPricePerLiter,
     });
   } catch (error) {
     console.error("POST /api/ocr-receipt error:", error);
