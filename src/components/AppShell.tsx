@@ -442,13 +442,25 @@ export function AppShell({
     }
   };
 
-  const handleQuickPickVehicle = (vehicle: Vehicle) => {
-    if (!sheet || sheet.type !== "quickVehiclePicker") return;
-    if (sheet.purpose === "fuel") {
+  const selectVehicleForQuickAction = (vehicle: Vehicle, purpose: "fuel" | "odometer") => {
+    if (purpose === "fuel") {
       openVehicle(vehicle.id);
       setSheet({ type: "fuelForm", entry: null });
     } else {
       setSheet({ type: "odometerForm", vehicle });
+    }
+  };
+
+  const handleQuickPickVehicle = (vehicle: Vehicle) => {
+    if (!sheet || sheet.type !== "quickVehiclePicker") return;
+    selectVehicleForQuickAction(vehicle, sheet.purpose);
+  };
+
+  const openQuickAction = (purpose: "fuel" | "odometer") => {
+    if (vehicles.length === 1) {
+      selectVehicleForQuickAction(vehicles[0], purpose);
+    } else {
+      setSheet({ type: "quickVehiclePicker", purpose });
     }
   };
 
@@ -543,11 +555,11 @@ export function AppShell({
           className="fixed right-4 z-30 flex flex-col items-center gap-3"
           style={{ bottom: "calc(env(safe-area-inset-bottom) + 100px)" }}
         >
-          <GlassIconButton onClick={() => setSheet({ type: "quickVehiclePicker", purpose: "odometer" })} size={46}>
+          <GlassIconButton onClick={() => openQuickAction("odometer")} size={46}>
             <RefreshIcon size={19} />
           </GlassIconButton>
           <div
-            onClick={() => setSheet({ type: "quickVehiclePicker", purpose: "fuel" })}
+            onClick={() => openQuickAction("fuel")}
             className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#FF9F0A] shadow-[0_10px_28px_rgba(255,159,10,0.45)] transition-transform active:scale-90"
           >
             <PlusIcon color="#000" size={22} />
