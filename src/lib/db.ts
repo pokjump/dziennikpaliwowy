@@ -4,6 +4,7 @@ const DEFAULT_DB: Database = {
     vehicles: [],
     fuelEntries: [],
     reminders: [],
+    odometerReadings: [],
 };
 
 const DB_KEY = "dzienniczek_db";
@@ -60,6 +61,7 @@ export async function readDbAsync(): Promise<Database> {
             const data = await redisGet();
             if (!data) return { ...DEFAULT_DB };
             if (!data.reminders) data.reminders = [];
+            if (!data.odometerReadings) data.odometerReadings = [];
             return data;
         } catch (error) {
             console.error("Redis read error:", error);
@@ -74,6 +76,7 @@ export async function readDbAsync(): Promise<Database> {
         const raw = fs.readFileSync(dbPath, "utf-8");
         const data = JSON.parse(raw);
         if (!data.reminders) data.reminders = [];
+        if (!data.odometerReadings) data.odometerReadings = [];
         return data as Database;
     } catch {
         return { ...DEFAULT_DB };

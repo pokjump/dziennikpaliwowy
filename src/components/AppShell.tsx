@@ -12,10 +12,11 @@ import { VehicleScreen, type VehicleTab } from "@/components/screens/VehicleScre
 import { VehicleFormSheet, type VehicleFormValues } from "@/components/sheets/VehicleFormSheet";
 import { FuelFormSheet, type FuelFormValues } from "@/components/sheets/FuelFormSheet";
 import { ReminderFormSheet, type ReminderFormValues } from "@/components/sheets/ReminderFormSheet";
+import { OdometerFormSheet, type OdometerFormValues } from "@/components/sheets/OdometerFormSheet";
 import { getOfflineEntries, saveOfflineEntry, clearOfflineEntry } from "@/lib/idb";
 import { requestNotificationPermission, showReminderNotification } from "@/lib/sw-register";
 import { exportEntriesToCsv, exportEntriesToExcel } from "@/lib/export";
-import type { FuelEntry, FuelPrices, Reminder, Vehicle } from "@/lib/types";
+import type { FuelEntry, FuelPrices, OdometerReading, Reminder, Vehicle } from "@/lib/types";
 
 type SheetState =
   | { type: "vehicleForm"; vehicle: Vehicle | null }
@@ -23,6 +24,7 @@ type SheetState =
   | { type: "exportChoice"; vehicle: Vehicle }
   | { type: "fuelForm"; entry: FuelEntry | null }
   | { type: "reminderForm" }
+  | { type: "odometerForm"; vehicle: Vehicle }
   | null;
 
 export function AppShell({
@@ -36,6 +38,7 @@ export function AppShell({
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [entriesByVehicle, setEntriesByVehicle] = useState<Record<string, FuelEntry[]>>({});
   const [remindersByVehicle, setRemindersByVehicle] = useState<Record<string, Reminder[]>>({});
+  const [odometerReadingsByVehicle, setOdometerReadingsByVehicle] = useState<Record<string, OdometerReading[]>>({});
   const [fuelPrices, setFuelPrices] = useState<FuelPrices | null>(null);
 
   const [pushedVehicleId, setPushedVehicleId] = useState<string | null>(initialVehicleId);
@@ -68,14 +71,18 @@ export function AppShell({
       const pairs = await Promise.all(
         data.map(async (v) => {
           try {
-            const r = await fetch(`/api/fuel-entries?vehicleId=${v.id}`);
-            return [v.id, r.ok ? await r.json() : []] as const;
+            const [entriesRes, readingsRes] = await Promise.all([
+              fetch(`/api/fuel-entries?vehicleId=${v.id}`),
+              fetch(`/api/odometer-readings?vehicleId=${v.id}`),
+            ]);
+            return [v.id, entriesRes.ok ? await entriesRes.json() : [], readingsRes.ok ? await readingsRes.json() : []] as const;
           } catch {
-            return [v.id, []] as const;
+            return [v.id, [], []] as const;
           }
         })
       );
-      setEntriesByVehicle((prev) => ({ ...prev, ...Object.fromEntries(pairs) }));
+      setEntriesByVehicle((prev) => ({ ...prev, ...Object.fromEntries(pairs.map(([id, entries]) => [id, entries])) }));
+      setOdometerReadingsByVehicle((prev) => ({ ...prev, ...Object.fromEntries(pairs.map(([id, , readings]) => [id, readings])) }));
     } catch {
       showToast("Nie udało się pobrać listy pojazdów.", "error");
     }
@@ -84,13 +91,15 @@ export function AppShell({
   const fetchVehicleExtras = useCallback(
     async (vehicleId: string) => {
       try {
-        const [entriesRes, remindersRes] = await Promise.all([
+        const [entriesRes, remindersRes, readingsRes] = await Promise.all([
           fetch(`/api/fuel-entries?vehicleId=${vehicleId}`),
           fetch(`/api/reminders?vehicleId=${vehicleId}`),
+          fetch(`/api/odometer-readings?vehicleId=${vehicleId}`),
         ]);
-        const [entries, reminders] = await Promise.all([entriesRes.json(), remindersRes.json()]);
+        const [entries, reminders, readings] = await Promise.all([entriesRes.json(), remindersRes.json(), readingsRes.json()]);
         setEntriesByVehicle((prev) => ({ ...prev, [vehicleId]: entries }));
         setRemindersByVehicle((prev) => ({ ...prev, [vehicleId]: reminders }));
+        setOdometerReadingsByVehicle((prev) => ({ ...prev, [vehicleId]: readings }));
       } catch {
         showToast("Nie udało się pobrać danych pojazdu.", "error");
       }
@@ -399,6 +408,37 @@ export function AppShell({
     });
   };
 
+  const getLatestOdometer = useCallback(
+    (vehicleId: string) => {
+      const entries = entriesByVehicle[vehicleId] || [];
+      const readings = odometerReadingsByVehicle[vehicleId] || [];
+      return Math.max(0, ...entries.map((e) => e.odometer), ...readings.map((r) => r.odometer));
+    },
+    [entriesByVehicle, odometerReadingsByVehicle]
+  );
+
+  const handleSubmitOdometerForm = async (values: OdometerFormValues) => {
+    if (!sheet || sheet.type !== "odometerForm") return;
+    const vehicleId = sheet.vehicle.id;
+    try {
+      const res = await fetch("/api/odometer-readings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vehicleId, ...values }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "Błąd zapisu przebiegu.", "error");
+        return;
+      }
+      showToast("Przebieg zaktualizowany!");
+      setSheet(null);
+      fetchVehicleExtras(vehicleId);
+    } catch {
+      showToast("Błąd połączenia z serwerem.", "error");
+    }
+  };
+
   const handleExport = async (vehicle: Vehicle, format: "csv" | "excel") => {
     const entries = entriesByVehicle[vehicle.id] || [];
     if (entries.length === 0) {
@@ -432,7 +472,7 @@ export function AppShell({
 
   const pushedVehicle = vehicles.find((v) => v.id === pushedVehicleId) || null;
   const pushedEntries = pushedVehicle ? entriesByVehicle[pushedVehicle.id] || [] : [];
-  const latestOdometer = pushedEntries.length > 0 ? Math.max(...pushedEntries.map((e) => e.odometer)) : 0;
+  const latestOdometer = pushedVehicle ? getLatestOdometer(pushedVehicle.id) : 0;
 
   return (
     <div
@@ -469,6 +509,7 @@ export function AppShell({
             vehicle={pushedVehicle}
             entries={pushedEntries}
             reminders={remindersByVehicle[pushedVehicle.id] || []}
+            latestOdometer={latestOdometer}
             activeTab={vehicleTab}
             isOffline={isOffline}
             notifPermission={notifPermission}
@@ -502,6 +543,11 @@ export function AppShell({
           <>
             <ActionSheetItem label="Edytuj pojazd" onClick={() => setSheet({ type: "vehicleForm", vehicle: sheet.vehicle })} />
             <ActionSheetItem
+              label="Zaktualizuj przebieg"
+              onClick={() => setSheet({ type: "odometerForm", vehicle: sheet.vehicle })}
+              hasBorder
+            />
+            <ActionSheetItem
               label="Eksportuj tankowania"
               onClick={() => setSheet({ type: "exportChoice", vehicle: sheet.vehicle })}
               hasBorder
@@ -519,6 +565,14 @@ export function AppShell({
           </>
         )}
       </Sheet>
+
+      <OdometerFormSheet
+        open={sheet !== null && sheet.type === "odometerForm"}
+        vehicle={sheet && sheet.type === "odometerForm" ? sheet.vehicle : null}
+        currentOdometer={sheet && sheet.type === "odometerForm" ? getLatestOdometer(sheet.vehicle.id) : 0}
+        onClose={() => setSheet(null)}
+        onSubmit={handleSubmitOdometerForm}
+      />
 
       {pushedVehicle && (
         <>

@@ -40,6 +40,14 @@ export interface Reminder {
   mileageTarget?: number;
 }
 
+export interface OdometerReading {
+  id: string;
+  vehicleId: string;
+  date: string;
+  odometer: number;
+  createdAt: string;
+}
+
 export interface FuelPrices {
   benzyna95: number | null;
   diesel: number | null;
@@ -63,4 +71,5 @@ export interface Database {
   vehicles: Vehicle[];
   fuelEntries: FuelEntry[];
   reminders: Reminder[];
+  odometerReadings: OdometerReading[];
 }

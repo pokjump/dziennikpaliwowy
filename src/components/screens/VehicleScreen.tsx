@@ -14,6 +14,7 @@ export function VehicleScreen({
   vehicle,
   entries,
   reminders,
+  latestOdometer,
   activeTab,
   isOffline,
   notifPermission,
@@ -29,6 +30,7 @@ export function VehicleScreen({
   vehicle: Vehicle;
   entries: FuelEntry[];
   reminders: Reminder[];
+  latestOdometer: number;
   activeTab: VehicleTab;
   isOffline: boolean;
   notifPermission: NotificationPermission;
@@ -42,7 +44,6 @@ export function VehicleScreen({
   onEnableNotifications: () => void;
 }) {
   const isDual = vehicle.fuelType === "lpg";
-  const latestOdometer = entries.length > 0 ? Math.max(...entries.map((e) => e.odometer)) : 0;
 
   return (
     <div
