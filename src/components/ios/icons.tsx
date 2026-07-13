@@ -213,6 +213,20 @@ export function CircleAddIcon({ color = "rgba(235,235,245,0.5)", size = 15 }: { 
   );
 }
 
+export function RefreshIcon({ color = "#FF9F0A", size = 20 }: { color?: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M20 11a8 8 0 00-14.93-3.5M4 4v4.5h4.5M4 13a8 8 0 0014.93 3.5M20 20v-4.5h-4.5"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function SpinnerIcon({ color = "#FF9F0A", size = 14 }: { color?: string; size?: number }) {
   return (
     <div

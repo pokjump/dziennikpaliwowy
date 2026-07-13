@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TabBar, type AppTab } from "@/components/ios/TabBar";
 import { Sheet, ActionSheetItem } from "@/components/ios/Sheet";
+import { GlassIconButton } from "@/components/ios/NavHeader";
+import { PlusIcon, RefreshIcon } from "@/components/ios/icons";
 import { Toast, type ToastState } from "@/components/ios/Toast";
 import { AlertDialog, type AlertState } from "@/components/ios/AlertDialog";
 import { GarageScreen } from "@/components/screens/GarageScreen";
@@ -25,6 +27,7 @@ type SheetState =
   | { type: "fuelForm"; entry: FuelEntry | null }
   | { type: "reminderForm" }
   | { type: "odometerForm"; vehicle: Vehicle }
+  | { type: "quickVehiclePicker"; purpose: "fuel" | "odometer" }
   | null;
 
 export function AppShell({
@@ -439,6 +442,16 @@ export function AppShell({
     }
   };
 
+  const handleQuickPickVehicle = (vehicle: Vehicle) => {
+    if (!sheet || sheet.type !== "quickVehiclePicker") return;
+    if (sheet.purpose === "fuel") {
+      openVehicle(vehicle.id);
+      setSheet({ type: "fuelForm", entry: null });
+    } else {
+      setSheet({ type: "odometerForm", vehicle });
+    }
+  };
+
   const handleExport = async (vehicle: Vehicle, format: "csv" | "excel") => {
     const entries = entriesByVehicle[vehicle.id] || [];
     if (entries.length === 0) {
@@ -525,6 +538,23 @@ export function AppShell({
         )}
       </div>
 
+      {!pushedVehicle && (
+        <div
+          className="fixed right-4 z-30 flex flex-col items-center gap-3"
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 100px)" }}
+        >
+          <GlassIconButton onClick={() => setSheet({ type: "quickVehiclePicker", purpose: "odometer" })} size={46}>
+            <RefreshIcon size={19} />
+          </GlassIconButton>
+          <div
+            onClick={() => setSheet({ type: "quickVehiclePicker", purpose: "fuel" })}
+            className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#FF9F0A] shadow-[0_10px_28px_rgba(255,159,10,0.45)] transition-transform active:scale-90"
+          >
+            <PlusIcon color="#000" size={22} />
+          </div>
+        </div>
+      )}
+
       {!pushedVehicle && <TabBar tab={tab} onChange={setTab} />}
 
       <VehicleFormSheet
@@ -563,6 +593,22 @@ export function AppShell({
             <ActionSheetItem label="Eksportuj jako CSV" onClick={() => handleExport(sheet.vehicle, "csv")} />
             <ActionSheetItem label="Eksportuj jako Excel" onClick={() => handleExport(sheet.vehicle, "excel")} hasBorder />
           </>
+        )}
+      </Sheet>
+
+      <Sheet
+        open={sheet !== null && sheet.type === "quickVehiclePicker"}
+        title={sheet && sheet.type === "quickVehiclePicker" && sheet.purpose === "odometer" ? "Zaktualizuj przebieg" : "Dodaj tankowanie"}
+        onClose={() => setSheet(null)}
+      >
+        {sheet && sheet.type === "quickVehiclePicker" && (
+          vehicles.length > 0 ? (
+            vehicles.map((v, i) => (
+              <ActionSheetItem key={v.id} label={`${v.brand} ${v.model}`} onClick={() => handleQuickPickVehicle(v)} hasBorder={i > 0} />
+            ))
+          ) : (
+            <div className="py-6 text-center text-[15px] text-white/60">Najpierw dodaj pojazd w Garażu.</div>
+          )
         )}
       </Sheet>
 
