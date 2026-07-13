@@ -5,9 +5,9 @@ import { Sheet, FormError } from "@/components/ios/Sheet";
 import { GroupedList, InputRow } from "@/components/ios/GroupedList";
 import { SegmentedControl } from "@/components/ios/SegmentedControl";
 import { ToggleSwitch } from "@/components/ios/ToggleSwitch";
-import { CameraIcon, PlusChartIcon, SpinnerIcon } from "@/components/ios/icons";
+import { CameraIcon, PhotoLibraryIcon, PlusChartIcon, SpinnerIcon } from "@/components/ios/icons";
 import { fmtPln, parseNum, todayIso } from "@/lib/format";
-import { parseReceiptText } from "@/lib/ocr";
+import { scanReceipt } from "@/lib/ocr";
 import type { FuelEntry, FuelPrices, FuelType, Vehicle } from "@/lib/types";
 
 export interface FuelFormValues {
@@ -47,9 +47,9 @@ export function FuelFormSheet({
   const [error, setError] = useState<string | null>(null);
 
   const [ocrRunning, setOcrRunning] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStatus, setOcrStatus] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const isDual = vehicle?.fuelType === "lpg";
 
@@ -96,41 +96,36 @@ export function FuelFormSheet({
 
   const runOcr = async (file: File) => {
     setOcrRunning(true);
-    setOcrProgress(0);
-    setOcrStatus("Inicjalizacja skanera…");
+    setOcrStatus("Skanowanie paragonu…");
     try {
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("pol", 1, {
-        logger: (m: { status: string; progress: number }) => {
-          if (m.status === "recognizing text") {
-            const pct = Math.round(m.progress * 100);
-            setOcrProgress(pct);
-            setOcrStatus(`Skanowanie paragonu (${pct}%)…`);
-          } else {
-            setOcrStatus("Przygotowywanie obrazu…");
-          }
-        },
-      });
-      const {
-        data: { text },
-      } = await worker.recognize(file);
-      await worker.terminate();
+      const result = await scanReceipt(file);
 
-      const result = parseReceiptText(text);
-      if (result.liters) setLiters(String(result.liters).replace(".", ","));
-      if (result.totalCost && result.liters && result.liters > 0) {
-        setPrice((result.totalCost / result.liters).toFixed(2).replace(".", ","));
+      let foundAny = false;
+      if (result.date) {
+        setDate(result.date);
+        foundAny = true;
       }
-      if (!result.liters && !result.totalCost) {
-        setError("Nie udało się odnaleźć danych na paragonie. Wprowadź je ręcznie.");
-      } else {
-        setError(null);
+      if (result.fuelType) {
+        setFuelType(result.fuelType);
+        foundAny = true;
       }
-    } catch {
-      setError("Błąd podczas skanowania paragonu.");
+      if (result.liters) {
+        setLiters(String(result.liters).replace(".", ","));
+        foundAny = true;
+      }
+      const finalPrice = result.discountedPricePerLiter ?? result.pricePerLiter;
+      if (finalPrice) {
+        setPrice(finalPrice.toFixed(2).replace(".", ","));
+        foundAny = true;
+      }
+
+      setError(foundAny ? null : "Nie udało się odnaleźć danych na paragonie. Wprowadź je ręcznie.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Błąd podczas skanowania paragonu.");
     } finally {
       setOcrRunning(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+      if (galleryInputRef.current) galleryInputRef.current.value = "";
     }
   };
 
@@ -194,7 +189,7 @@ export function FuelFormSheet({
       </div>
 
       <input
-        ref={fileInputRef}
+        ref={cameraInputRef}
         type="file"
         accept="image/*"
         capture="environment"
@@ -204,23 +199,39 @@ export function FuelFormSheet({
           if (file) runOcr(file);
         }}
       />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) runOcr(file);
+        }}
+      />
 
       {!ocrRunning ? (
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          className="mt-3 flex cursor-pointer items-center justify-center gap-2.5 rounded-[18px] bg-white/[0.14] py-[13px] text-[15px] font-semibold active:bg-white/20"
-        >
-          <CameraIcon />
-          Skanuj paragon (OCR)
+        <div className="mt-3 flex gap-2.5">
+          <div
+            onClick={() => cameraInputRef.current?.click()}
+            className="flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-[18px] bg-white/[0.14] py-[13px] text-[15px] font-semibold active:bg-white/20"
+          >
+            <CameraIcon />
+            Zrób zdjęcie
+          </div>
+          <div
+            onClick={() => galleryInputRef.current?.click()}
+            className="flex flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-[18px] bg-white/[0.14] py-[13px] text-[15px] font-semibold active:bg-white/20"
+          >
+            <PhotoLibraryIcon />
+            Z galerii
+          </div>
         </div>
       ) : (
         <div className="mt-3 rounded-[18px] bg-white/[0.14] px-4 py-3.5">
           <div className="flex items-center gap-2.5 text-[13px] text-white/70">
             <SpinnerIcon />
             {ocrStatus}
-          </div>
-          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full rounded-full bg-[#FF9F0A] transition-[width] duration-200" style={{ width: `${ocrProgress}%` }} />
           </div>
         </div>
       )}

@@ -180,6 +180,22 @@ export function CameraIcon({ color = "rgba(255,255,255,0.85)", size = 19 }: { co
   );
 }
 
+export function PhotoLibraryIcon({ color = "rgba(255,255,255,0.85)", size = 19 }: { color?: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 22 22" fill="none">
+      <rect x="1" y="1" width="20" height="20" rx="3.5" stroke={color} strokeWidth="1.6" />
+      <circle cx="7" cy="7.5" r="2.2" stroke={color} strokeWidth="1.6" />
+      <path
+        d="M1.8 16.5l5.4-5.4a2 2 0 012.8 0l2.3 2.3M13.2 13.4l1.4-1.4a2 2 0 012.8 0l2.3 2.3"
+        stroke={color}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function PlusChartIcon({ color = "#FF9F0A", size = 11 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
