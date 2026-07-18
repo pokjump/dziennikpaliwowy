@@ -1,4 +1,59 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+
+function SheetGrabber() {
+  const [drag, setDrag] = useState(0);
+  const [active, setActive] = useState(false);
+  const startY = useRef<number | null>(null);
+
+  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    startY.current = e.clientY;
+    setActive(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (startY.current === null) return;
+    const dy = e.clientY - startY.current;
+    const max = 26;
+    const damped = Math.sign(dy) * max * (1 - Math.exp(-Math.abs(dy) / 55));
+    setDrag(damped);
+  };
+
+  const end = (e: ReactPointerEvent<HTMLDivElement>) => {
+    startY.current = null;
+    setActive(false);
+    setDrag(0);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
+  const stretch = Math.min(Math.abs(drag) / 26, 1);
+  const scaleY = 1 + stretch * 1.9;
+  const scaleX = 1 - stretch * 0.14;
+  const translateY = drag * 0.7;
+
+  return (
+    <div
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={end}
+      onPointerCancel={end}
+      className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing"
+      style={{ WebkitTapHighlightColor: "transparent" }}
+    >
+      <div
+        className="h-[5px] w-9 rounded-full"
+        style={{
+          transform: `translateY(${translateY}px) scaleX(${scaleX}) scaleY(${scaleY})`,
+          transformOrigin: "center",
+          transition: active ? "none" : "transform 0.55s cubic-bezier(0.34,1.56,0.64,1), background-color 0.3s ease",
+          backgroundColor: active ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.25)",
+        }}
+      />
+    </div>
+  );
+}
 
 export function Sheet({
   open,
@@ -27,9 +82,7 @@ export function Sheet({
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88%] flex-col rounded-t-[38px] border-t-[0.5px] border-white/[0.14] bg-[rgba(28,28,30,0.92)] backdrop-blur-2xl backdrop-saturate-[1.8] shadow-[0_-12px_48px_rgba(0,0,0,0.55)]"
         style={{ animation: "sheetup 0.5s cubic-bezier(0.34,1.2,0.42,1)" }}
       >
-        <div className="flex justify-center pt-2.5">
-          <div className="h-[5px] w-9 rounded-full bg-white/25" />
-        </div>
+        <SheetGrabber />
         <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
           <div onClick={onClose} className="min-w-[60px] cursor-pointer text-[16px] text-[#FF9F0A] active:opacity-60">
             Anuluj
