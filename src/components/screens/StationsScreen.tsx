@@ -169,11 +169,7 @@ export function StationsScreen() {
               ))}
 
               <div className="px-2 pb-2 pt-1 text-center text-[11px] leading-[15px] text-white/35">
-                Źródło:{" "}
-                <a href="https://benzynamapa.pl" target="_blank" rel="noopener noreferrer" className="underline">
-                  BenzynaMAPA.pl
-                </a>{" "}
-                +{" "}
+                Źródło danych:{" "}
                 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">
                   OpenStreetMap
                 </a>

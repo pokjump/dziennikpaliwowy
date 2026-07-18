@@ -4,45 +4,62 @@ import type { FuelStation } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-interface RawStation {
-    id: string;
-    name: string;
-    brand: string;
-    lat: number;
-    lng: number;
-    address: string;
-    city: string;
-    region: string;
-    services: string[];
-    opening_hours: string;
+interface OverpassElement {
+    id: number;
+    lat?: number;
+    lon?: number;
+    center?: { lat: number; lon: number };
+    tags?: Record<string, string>;
 }
 
-interface StationsFeed {
-    stations: RawStation[];
+interface OverpassResponse {
+    elements: OverpassElement[];
 }
 
-const SOURCE_URL = "https://benzynamapa.pl/data/stations_latest.json";
-const CACHE_TTL = 3 * 60 * 60 * 1000;
+const OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+];
 
-let cachedStations: RawStation[] | null = null;
-let cacheTimestamp = 0;
+async function queryOverpass(query: string): Promise<OverpassResponse> {
+    let lastError: unknown = null;
 
-async function getAllStations(): Promise<RawStation[]> {
-    const now = Date.now();
-    if (cachedStations && now - cacheTimestamp < CACHE_TTL) {
-        return cachedStations;
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+        try {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "User-Agent": "DziennikPaliwowy/1.0 (fuel station finder; contact: app)",
+                },
+                body: `data=${encodeURIComponent(query)}`,
+                cache: "no-store",
+                signal: AbortSignal.timeout(12000),
+            });
+
+            if (!res.ok) {
+                lastError = new Error(`${endpoint} responded ${res.status}`);
+                continue;
+            }
+
+            return (await res.json()) as OverpassResponse;
+        } catch (error) {
+            lastError = error;
+        }
     }
 
-    const res = await fetch(SOURCE_URL, { cache: "no-store" });
-    if (!res.ok) {
-        if (cachedStations) return cachedStations;
-        throw new Error(`BenzynaMAPA.pl responded ${res.status}`);
-    }
+    throw lastError instanceof Error ? lastError : new Error("All Overpass endpoints failed");
+}
 
-    const data: StationsFeed = await res.json();
-    cachedStations = data.stations || [];
-    cacheTimestamp = now;
-    return cachedStations;
+function deriveServices(tags: Record<string, string>): string[] {
+    const services: string[] = [];
+    if (tags["fuel:lpg"] === "yes" || tags["fuel:LPG"] === "yes") services.push("lpg");
+    if (tags["fuel:diesel"] === "yes") services.push("diesel");
+    if (tags["fuel:e85"] === "yes") services.push("e85");
+    if (tags["fuel:electricity"] === "yes" || tags["charging"] === "yes") services.push("ev");
+    if (tags["compressed_air"] === "yes") services.push("air");
+    return services;
 }
 
 export async function GET(request: NextRequest) {
@@ -53,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     const latNum = Number(lat);
     const lonNum = Number(lon);
-    const radiusKm = Math.min(Number(radius) || 5000, 20000) / 1000;
+    const radiusNum = Number(radius);
 
     if (!lat || !lon || isNaN(latNum) || isNaN(lonNum)) {
         return NextResponse.json(
@@ -62,24 +79,36 @@ export async function GET(request: NextRequest) {
         );
     }
 
+    const safeRadius = Math.min(isNaN(radiusNum) ? 5000 : radiusNum, 20000);
+    const radiusKm = safeRadius / 1000;
+    const query = `[out:json][timeout:15];(node["amenity"="fuel"](around:${safeRadius},${latNum},${lonNum});way["amenity"="fuel"](around:${safeRadius},${latNum},${lonNum}););out center body;`;
+
     try {
-        const all = await getAllStations();
+        const data = await queryOverpass(query);
         const origin = { lat: latNum, lon: lonNum };
 
-        const stations: FuelStation[] = all
-            .filter((s) => s.lat != null && s.lng != null)
-            .map((s) => ({
-                id: s.id,
-                lat: s.lat,
-                lon: s.lng,
-                name: s.name || s.brand || "Stacja paliw",
-                brand: s.brand || null,
-                address: [s.address, s.city].filter(Boolean).join(", ") || null,
-                services: s.services || [],
-                is24h: s.opening_hours === "24/7",
-                distanceKm: haversineKm(origin, { lat: s.lat, lon: s.lng }),
-            }))
-            .filter((s) => s.distanceKm <= radiusKm)
+        const stations: FuelStation[] = (data.elements || [])
+            .map((el) => {
+                const elat = el.lat ?? el.center?.lat;
+                const elon = el.lon ?? el.center?.lon;
+                if (elat == null || elon == null) return null;
+                const tags = el.tags || {};
+                const address = [tags["addr:street"], tags["addr:housenumber"]]
+                    .filter(Boolean)
+                    .join(" ");
+                return {
+                    id: String(el.id),
+                    lat: elat,
+                    lon: elon,
+                    name: tags.name || tags.brand || "Stacja paliw",
+                    brand: tags.brand || null,
+                    address: address || null,
+                    services: deriveServices(tags),
+                    is24h: tags["opening_hours"] === "24/7",
+                    distanceKm: haversineKm(origin, { lat: elat, lon: elon }),
+                } as FuelStation;
+            })
+            .filter((s): s is FuelStation => s !== null && s.distanceKm <= radiusKm)
             .sort((a, b) => a.distanceKm - b.distanceKm)
             .slice(0, limit);
 
