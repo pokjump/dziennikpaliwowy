@@ -2,59 +2,6 @@
 
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-function SheetGrabber() {
-  const [drag, setDrag] = useState(0);
-  const [active, setActive] = useState(false);
-  const startY = useRef<number | null>(null);
-
-  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    startY.current = e.clientY;
-    setActive(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (startY.current === null) return;
-    const dy = e.clientY - startY.current;
-    const max = 26;
-    const damped = Math.sign(dy) * max * (1 - Math.exp(-Math.abs(dy) / 55));
-    setDrag(damped);
-  };
-
-  const end = (e: ReactPointerEvent<HTMLDivElement>) => {
-    startY.current = null;
-    setActive(false);
-    setDrag(0);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  };
-
-  const stretch = Math.min(Math.abs(drag) / 26, 1);
-  const scaleY = 1 + stretch * 1.9;
-  const scaleX = 1 - stretch * 0.14;
-  const translateY = drag * 0.7;
-
-  return (
-    <div
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={end}
-      onPointerCancel={end}
-      className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing"
-      style={{ WebkitTapHighlightColor: "transparent" }}
-    >
-      <div
-        className="h-[5px] w-9 rounded-full"
-        style={{
-          transform: `translateY(${translateY}px) scaleX(${scaleX}) scaleY(${scaleY})`,
-          transformOrigin: "center",
-          transition: active ? "none" : "transform 0.55s cubic-bezier(0.34,1.56,0.64,1), background-color 0.3s ease",
-          backgroundColor: active ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.25)",
-        }}
-      />
-    </div>
-  );
-}
-
 export function Sheet({
   open,
   title,
@@ -70,6 +17,31 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startY = useRef<number | null>(null);
+
+  const onGrabberDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    startY.current = e.clientY;
+    setDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onGrabberMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (startY.current === null) return;
+    const dy = e.clientY - startY.current;
+    const max = 140;
+    const damped = Math.sign(dy) * max * (1 - Math.exp(-Math.abs(dy) / 90));
+    setDragY(damped);
+  };
+
+  const onGrabberEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    startY.current = null;
+    setDragging(false);
+    setDragY(0);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
   if (!open) return null;
   return (
     <>
@@ -79,23 +51,46 @@ export function Sheet({
         style={{ animation: "fadein 0.3s ease" }}
       />
       <div
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88%] flex-col rounded-t-[38px] border-t-[0.5px] border-white/[0.14] bg-[rgba(28,28,30,0.92)] backdrop-blur-2xl backdrop-saturate-[1.8] shadow-[0_-12px_48px_rgba(0,0,0,0.55)]"
-        style={{ animation: "sheetup 0.5s cubic-bezier(0.34,1.2,0.42,1)" }}
+        className="fixed inset-0 z-50 flex flex-col justify-end"
+        style={{ animation: "sheetup 0.5s cubic-bezier(0.34,1.2,0.42,1)", pointerEvents: "none" }}
       >
-        <SheetGrabber />
-        <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
-          <div onClick={onClose} className="min-w-[60px] cursor-pointer text-[16px] text-[#FF9F0A] active:opacity-60">
-            Anuluj
-          </div>
-          <div className="text-[16px] font-semibold">{title}</div>
+        <div
+          className="pointer-events-auto flex max-h-[88%] flex-col rounded-t-[38px] border-t-[0.5px] border-white/[0.14] bg-[rgba(28,28,30,0.92)] backdrop-blur-2xl backdrop-saturate-[1.8] shadow-[0_-12px_48px_rgba(0,0,0,0.55)]"
+          style={{
+            transform: `translateY(${dragY}px)`,
+            transition: dragging ? "none" : "transform 0.55s cubic-bezier(0.34,1.56,0.64,1)",
+          }}
+        >
           <div
-            onClick={primaryLabel ? onPrimary : undefined}
-            className="min-w-[60px] cursor-pointer text-right text-[16px] font-bold text-[#FF9F0A] active:opacity-60"
+            onPointerDown={onGrabberDown}
+            onPointerMove={onGrabberMove}
+            onPointerUp={onGrabberEnd}
+            onPointerCancel={onGrabberEnd}
+            className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing"
+            style={{ WebkitTapHighlightColor: "transparent" }}
           >
-            {primaryLabel || ""}
+            <div
+              className="h-[5px] w-9 rounded-full"
+              style={{
+                backgroundColor: dragging ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.25)",
+                transition: dragging ? "none" : "background-color 0.3s ease",
+              }}
+            />
           </div>
+          <div className="flex items-center justify-between px-5 pb-1.5 pt-3">
+            <div onClick={onClose} className="min-w-[60px] cursor-pointer text-[16px] text-[#FF9F0A] active:opacity-60">
+              Anuluj
+            </div>
+            <div className="text-[16px] font-semibold">{title}</div>
+            <div
+              onClick={primaryLabel ? onPrimary : undefined}
+              className="min-w-[60px] cursor-pointer text-right text-[16px] font-bold text-[#FF9F0A] active:opacity-60"
+            >
+              {primaryLabel || ""}
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto px-4 pb-12 pt-2.5">{children}</div>
         </div>
-        <div className="flex-1 overflow-y-auto px-4 pb-12 pt-2.5">{children}</div>
       </div>
     </>
   );
