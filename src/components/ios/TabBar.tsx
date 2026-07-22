@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { GarageTabIcon, DashboardTabIcon, StationsTabIcon } from "./icons";
 
 export type AppTab = "garage" | "dashboard" | "stations";
@@ -118,7 +118,11 @@ export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) =
     if (target !== tab) onChange(target);
   };
 
-  const pill = dragLeft !== null && indicator ? { left: dragLeft, width: indicator.width } : indicator;
+  const rawId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const gooId = `tabgoo-${rawId}`;
+
+  const blobBackground =
+    "linear-gradient(135deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.10) 42%, rgba(255,159,10,0.55) 100%)";
 
   return (
     <div
@@ -130,21 +134,53 @@ export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) =
       className="fixed bottom-[calc(env(safe-area-inset-bottom)+18px)] left-1/2 z-20 flex -translate-x-1/2 touch-none select-none gap-1 rounded-full border-[0.5px] border-white/[0.14] bg-[rgba(28,28,30,0.62)] p-[5px] shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-[1.8]"
       style={{ WebkitTapHighlightColor: "transparent" }}
     >
-      {pill && (
+      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
+        <defs>
+          <filter id={gooId} x="-60%" y="-100%" width="220%" height="300%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blur" />
+            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -11" />
+          </filter>
+        </defs>
+      </svg>
+
+      <div
+        className="pointer-events-none absolute top-[5px] bottom-[5px] left-0 right-0"
+        style={{ filter: `url(#${gooId})` }}
+      >
+        {indicator && (
+          <div
+            className="absolute top-0 bottom-0 rounded-full"
+            style={{
+              left: indicator.left,
+              width: indicator.width,
+              background: blobBackground,
+              transition: dragging ? "none" : "left 380ms cubic-bezier(0.34,1.56,0.64,1), width 380ms cubic-bezier(0.34,1.56,0.64,1)",
+            }}
+          />
+        )}
+        {dragging && dragLeft !== null && indicator && (
+          <div
+            className="absolute top-0 bottom-0 rounded-full"
+            style={{
+              left: dragLeft,
+              width: indicator.width,
+              background: blobBackground,
+              transform: "scale(1.05)",
+            }}
+          />
+        )}
+      </div>
+
+      {indicator && (
         <div
-          className="pointer-events-none absolute top-[5px] bottom-[5px] rounded-full"
+          className="pointer-events-none absolute top-[5px] bottom-[5px] rounded-full border-[0.5px] border-white/[0.35]"
           style={{
-            left: pill.left,
-            width: pill.width,
+            left: dragging && dragLeft !== null ? dragLeft : indicator.left,
+            width: indicator.width,
             transform: dragging ? "scale(1.04)" : "scale(1)",
             transition: dragging
-              ? "transform 140ms ease"
+              ? "none"
               : "left 380ms cubic-bezier(0.34,1.56,0.64,1), width 380ms cubic-bezier(0.34,1.56,0.64,1), transform 140ms ease",
-            background:
-              "linear-gradient(135deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.08) 42%, rgba(255,159,10,0.10) 100%)",
-            backdropFilter: "blur(6px) brightness(1.35) saturate(1.5)",
-            WebkitBackdropFilter: "blur(6px) brightness(1.35) saturate(1.5)",
-            border: "0.5px solid rgba(255,255,255,0.35)",
             boxShadow:
               "inset 0 1px 0.5px rgba(255,255,255,0.55), inset 0 -1px 1px rgba(0,0,0,0.18), 0 4px 14px rgba(0,0,0,0.30), 0 0 18px rgba(255,159,10,0.16)",
           }}

@@ -30,7 +30,7 @@ export function Sheet({
   const onGrabberMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (startY.current === null) return;
     const dy = e.clientY - startY.current;
-    const max = 140;
+    const max = dy > 0 ? 140 : 22;
     const damped = Math.sign(dy) * max * (1 - Math.exp(-Math.abs(dy) / 90));
     setDragY(damped);
   };
