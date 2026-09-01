@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { vehicleId, date, odometer, liters, pricePerLiter, fullTank, fuelType } = body;
+        const { vehicleId, date, odometer, liters, pricePerLiter, fullTank, fuelType, lpgRanOut, kmOnBenzynaAfterLpgOut } = body;
 
         if (!vehicleId || !date || odometer == null || !liters || !pricePerLiter) {
             return NextResponse.json(
@@ -73,6 +73,8 @@ export async function POST(request: Request) {
         }
 
         const entryFuelType = fuelType || vehicle.fuelType;
+        const isLpgRanOut = lpgRanOut === true;
+        const kmOnBenzynaAfterLpgOutNum = isLpgRanOut ? Math.max(0, Number(kmOnBenzynaAfterLpgOut) || 0) : 0;
 
         const sameFuelEntries = db.fuelEntries
             .filter((e) => e.vehicleId === vehicleId && e.fuelType === entryFuelType)
@@ -97,12 +99,20 @@ export async function POST(request: Request) {
             const lastFullTank = [...sameFuelEntries].reverse().find((e) => e.fullTank);
 
             if (lastFullTank) {
-                const distance = odometerNum - lastFullTank.odometer;
+                const entriesBetween = sameFuelEntries.filter(
+                    (e) => e.odometer > lastFullTank.odometer && e.odometer < odometerNum
+                );
+                const totalLiters = entriesBetween.reduce((sum, e) => sum + e.liters, 0) + litersNum;
+
+                let distance = odometerNum - lastFullTank.odometer;
+                if (entryFuelType === "lpg") {
+                    const benzynaKmDeduction =
+                        entriesBetween.reduce((sum, e) => sum + (e.kmOnBenzynaAfterLpgOut || 0), 0) +
+                        kmOnBenzynaAfterLpgOutNum;
+                    distance -= benzynaKmDeduction;
+                }
+
                 if (distance > 0) {
-                    const entriesBetween = sameFuelEntries.filter(
-                        (e) => e.odometer > lastFullTank.odometer && e.odometer < odometerNum
-                    );
-                    const totalLiters = entriesBetween.reduce((sum, e) => sum + e.liters, 0) + litersNum;
                     consumption = Math.round((totalLiters / distance) * 100 * 100) / 100;
                 }
             }
@@ -121,6 +131,8 @@ export async function POST(request: Request) {
             consumption,
             fullTank: isFullTank,
             fuelType: entryFuelType,
+            lpgRanOut: entryFuelType === "lpg" ? isLpgRanOut : false,
+            kmOnBenzynaAfterLpgOut: entryFuelType === "lpg" && isLpgRanOut ? kmOnBenzynaAfterLpgOutNum : null,
             createdAt: new Date().toISOString(),
         };
 

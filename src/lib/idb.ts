@@ -13,6 +13,8 @@ interface OfflineDB extends DBSchema {
             pricePerLiter: number;
             fullTank: boolean;
             fuelType: "benzyna" | "diesel" | "lpg";
+            lpgRanOut?: boolean;
+            kmOnBenzynaAfterLpgOut?: number | null;
             timestamp: number;
         };
     };

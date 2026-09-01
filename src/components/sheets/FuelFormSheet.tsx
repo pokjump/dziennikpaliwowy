@@ -17,6 +17,8 @@ export interface FuelFormValues {
   pricePerLiter: number;
   fullTank: boolean;
   fuelType: FuelType;
+  lpgRanOut?: boolean;
+  kmOnBenzynaAfterLpgOut?: number | null;
 }
 
 export function FuelFormSheet({
@@ -44,6 +46,8 @@ export function FuelFormSheet({
   const [price, setPrice] = useState("");
   const [fullTank, setFullTank] = useState(true);
   const [fuelType, setFuelType] = useState<FuelType>("benzyna");
+  const [lpgRanOut, setLpgRanOut] = useState(false);
+  const [kmAfterLpgOut, setKmAfterLpgOut] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const [ocrRunning, setOcrRunning] = useState(false);
@@ -52,6 +56,7 @@ export function FuelFormSheet({
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const isDual = vehicle?.fuelType === "lpg";
+  const showLpgRanOutQuestion = isDual && fuelType === "lpg";
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +69,8 @@ export function FuelFormSheet({
       setPrice(String(entry.pricePerLiter).replace(".", ","));
       setFullTank(entry.fullTank);
       setFuelType(entry.fuelType);
+      setLpgRanOut(entry.lpgRanOut ?? false);
+      setKmAfterLpgOut(entry.kmOnBenzynaAfterLpgOut != null ? String(entry.kmOnBenzynaAfterLpgOut).replace(".", ",") : "");
     } else {
       setDate(todayIso());
       setOdometer("");
@@ -71,6 +78,8 @@ export function FuelFormSheet({
       setPrice("");
       setFullTank(true);
       setFuelType(vehicle?.fuelType || "benzyna");
+      setLpgRanOut(false);
+      setKmAfterLpgOut("");
     }
   }, [open, entry, vehicle]);
 
@@ -84,6 +93,9 @@ export function FuelFormSheet({
     if (parseNum(odometer) <= 0) return setError("Stan licznika musi być większy od 0.");
     if (parseNum(liters) <= 0) return setError("Ilość litrów musi być większa od 0.");
     if (parseNum(price) <= 0) return setError("Cena za litr musi być większa od 0.");
+    if (showLpgRanOutQuestion && lpgRanOut && parseNum(kmAfterLpgOut) <= 0) {
+      return setError("Podaj liczbę kilometrów przejechanych na benzynie po skończeniu się gazu.");
+    }
     onSubmit({
       date,
       odometer: parseNum(odometer),
@@ -91,6 +103,8 @@ export function FuelFormSheet({
       pricePerLiter: parseNum(price),
       fullTank,
       fuelType,
+      lpgRanOut: showLpgRanOutQuestion ? lpgRanOut : false,
+      kmOnBenzynaAfterLpgOut: showLpgRanOutQuestion && lpgRanOut ? parseNum(kmAfterLpgOut) : null,
     });
   };
 
@@ -182,6 +196,35 @@ export function FuelFormSheet({
         </div>
         <ToggleSwitch checked={fullTank} onChange={setFullTank} />
       </div>
+
+      {showLpgRanOutQuestion && (
+        <>
+          <div className="mt-3.5 flex items-center gap-3 rounded-[18px] bg-white/[0.14] px-4 py-3">
+            <div className="flex-1">
+              <div className="text-[16px]">Gaz skończył się w trakcie jazdy</div>
+              <div className="mt-0.5 text-[12px] leading-[16px] text-white/55">Auto przełączyło się na benzynę zanim dojechałeś do stacji.</div>
+            </div>
+            <ToggleSwitch checked={lpgRanOut} onChange={setLpgRanOut} />
+          </div>
+
+          {lpgRanOut && (
+            <div className="mt-3.5">
+              <GroupedList>
+                <InputRow
+                  label="Km na benzynie"
+                  value={kmAfterLpgOut}
+                  onChange={setKmAfterLpgOut}
+                  placeholder="np. 15"
+                  suffix="km"
+                  inputMode="numeric"
+                  width="90px"
+                  last
+                />
+              </GroupedList>
+            </div>
+          )}
+        </>
+      )}
 
       <div className="mt-3.5 flex items-center justify-between rounded-[18px] border-[0.5px] border-[rgba(255,159,10,0.2)] bg-[rgba(255,159,10,0.1)] px-4 py-[13px]">
         <span className="text-[14px] text-white/70">Kwota całkowita</span>

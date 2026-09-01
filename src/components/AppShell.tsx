@@ -151,6 +151,8 @@ export function AppShell({
               pricePerLiter: entry.pricePerLiter,
               fullTank: entry.fullTank,
               fuelType: entry.fuelType,
+              lpgRanOut: entry.lpgRanOut,
+              kmOnBenzynaAfterLpgOut: entry.kmOnBenzynaAfterLpgOut,
             }),
           });
           if (res.ok) {

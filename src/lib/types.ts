@@ -22,6 +22,8 @@ export interface FuelEntry {
   consumption: number | null;
   fullTank: boolean;
   fuelType: FuelType;
+  lpgRanOut?: boolean;
+  kmOnBenzynaAfterLpgOut?: number | null;
   createdAt: string;
 }
 

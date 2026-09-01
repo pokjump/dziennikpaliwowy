@@ -37,7 +37,7 @@ export async function PUT(
     try {
         const { id } = await params;
         const body = await request.json();
-        const { date, odometer, liters, pricePerLiter, fullTank, fuelType } = body;
+        const { date, odometer, liters, pricePerLiter, fullTank, fuelType, lpgRanOut, kmOnBenzynaAfterLpgOut } = body;
 
         const db = await readDbAsync();
         const entry = db.fuelEntries.find((e) => e.id === id);
@@ -73,6 +73,15 @@ export async function PUT(
         if (fuelType) {
             entry.fuelType = fuelType;
         }
+        if (lpgRanOut !== undefined) {
+            entry.lpgRanOut = entry.fuelType === "lpg" ? lpgRanOut === true : false;
+        }
+        if (kmOnBenzynaAfterLpgOut !== undefined) {
+            entry.kmOnBenzynaAfterLpgOut =
+                entry.fuelType === "lpg" && entry.lpgRanOut
+                    ? Math.max(0, Number(kmOnBenzynaAfterLpgOut) || 0)
+                    : null;
+        }
 
         entry.totalCost = Math.round(entry.liters * entry.pricePerLiter * 100) / 100;
 
@@ -87,12 +96,20 @@ export async function PUT(
                 if (currentIndex > 0) {
                     const prevFullTank = [...sameFuelEntries.slice(0, currentIndex)].reverse().find((e) => e.fullTank);
                     if (prevFullTank) {
-                        const distance = entry.odometer - prevFullTank.odometer;
+                        const entriesBetween = sameFuelEntries.filter(
+                            (e) => e.odometer > prevFullTank.odometer && e.odometer < entry.odometer
+                        );
+                        const totalLiters = entriesBetween.reduce((sum, e) => sum + e.liters, 0) + entry.liters;
+
+                        let distance = entry.odometer - prevFullTank.odometer;
+                        if (entry.fuelType === "lpg") {
+                            const benzynaKmDeduction =
+                                entriesBetween.reduce((sum, e) => sum + (e.kmOnBenzynaAfterLpgOut || 0), 0) +
+                                (entry.kmOnBenzynaAfterLpgOut || 0);
+                            distance -= benzynaKmDeduction;
+                        }
+
                         if (distance > 0) {
-                            const entriesBetween = sameFuelEntries.filter(
-                                (e) => e.odometer > prevFullTank.odometer && e.odometer < entry.odometer
-                            );
-                            const totalLiters = entriesBetween.reduce((sum, e) => sum + e.liters, 0) + entry.liters;
                             entry.consumption = Math.round((totalLiters / distance) * 100 * 100) / 100;
                         }
                     }
