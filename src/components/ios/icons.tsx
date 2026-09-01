@@ -82,34 +82,10 @@ export function TrashIcon({ color = "rgba(255,69,58,0.85)", size = 15 }: { color
   );
 }
 
-export function StarIcon({ color = "#FFD60A", size = 12 }: { color?: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24">
-      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14 2 9.27l6.91-1.01L12 2z" fill={color} />
-    </svg>
-  );
-}
-
 export function CloseIcon({ color = "rgba(255,255,255,0.7)", size = 8 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 8 8">
       <path d="M1 1l6 6M7 1L1 7" stroke={color} strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function ArrowUpIcon({ color = "rgba(235,235,245,0.5)", size = 10 }: { color?: string; size?: number }) {
-  return (
-    <svg width={size} height={size * 0.6} viewBox="0 0 10 6">
-      <path d="M1 5l4-4 4 4" stroke={color} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export function ArrowDownIcon({ color = "rgba(235,235,245,0.5)", size = 10 }: { color?: string; size?: number }) {
-  return (
-    <svg width={size} height={size * 0.6} viewBox="0 0 10 6">
-      <path d="M1 1l4 4 4-4" stroke={color} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -200,15 +176,6 @@ export function PlusChartIcon({ color = "#FF9F0A", size = 11 }: { color?: string
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <path d="M5 20V12M12 20V4M19 20v-6" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function CircleAddIcon({ color = "rgba(235,235,245,0.5)", size = 15 }: { color?: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="7" stroke={color} strokeWidth="1.5" />
-      <path d="M8 5v6M5 8h6" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

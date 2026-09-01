@@ -1,5 +1,4 @@
 import { openDB, DBSchema } from 'idb';
-import { Database } from './types';
 
 interface OfflineDB extends DBSchema {
     offlineEntries: {
@@ -33,7 +32,9 @@ export async function initOfflineDB() {
     });
 }
 
-export async function saveOfflineEntry(entry: any) {
+type OfflineEntryInput = Omit<OfflineDB['offlineEntries']['value'], 'id' | 'timestamp'>;
+
+export async function saveOfflineEntry(entry: OfflineEntryInput) {
     const db = await initOfflineDB();
     await db.put(STORE_NAME, {
         ...entry,

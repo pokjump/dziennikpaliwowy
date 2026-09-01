@@ -20,12 +20,6 @@ export function fmtDate(d: string): string {
   return new Date(d + "T12:00").toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function fmtDur(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  return h > 0 ? `${h} h ${m} min` : `${m} min`;
-}
-
 export function todayIso(): string {
   return new Date().toISOString().split("T")[0];
 }
