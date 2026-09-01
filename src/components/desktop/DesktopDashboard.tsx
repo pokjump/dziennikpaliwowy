@@ -52,12 +52,24 @@ export function DesktopDashboard({
     }));
   }, [scopedEntries]);
 
+  const priceLabel = (e: FuelEntry) => new Date(e.date + "T12:00").toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
+
   const pricePoints: ChartPoint[] = useMemo(
-    () =>
-      scopedEntries.map((e) => ({
-        label: new Date(e.date + "T12:00").toLocaleDateString("pl-PL", { day: "numeric", month: "short" }),
-        value: e.pricePerLiter,
-      })),
+    () => scopedEntries.map((e) => ({ label: priceLabel(e), value: e.pricePerLiter })),
+    [scopedEntries]
+  );
+
+  const hasLpgVehicle = useMemo(() => {
+    const scopedVehicles = selectedVehicle === "all" ? vehicles : vehicles.filter((v) => v.id === selectedVehicle);
+    return scopedVehicles.some((v) => v.fuelType === "lpg");
+  }, [vehicles, selectedVehicle]);
+
+  const lpgPricePoints: ChartPoint[] = useMemo(
+    () => scopedEntries.filter((e) => e.fuelType === "lpg").map((e) => ({ label: priceLabel(e), value: e.pricePerLiter })),
+    [scopedEntries]
+  );
+  const benzynaPricePoints: ChartPoint[] = useMemo(
+    () => scopedEntries.filter((e) => e.fuelType === "benzyna").map((e) => ({ label: priceLabel(e), value: e.pricePerLiter })),
     [scopedEntries]
   );
 
@@ -215,12 +227,40 @@ export function DesktopDashboard({
                   />
                 </GlassCard>
 
-                <GlassCard className="p-5">
-                  <div className="text-[15px] font-semibold">
-                    Cena za litr <span className="text-[13px] font-normal text-white/50">wg tankowań</span>
-                  </div>
-                  <InteractiveChart points={pricePoints} color="#30D158" type="line" formatValue={(v) => `${fmtDecimal(v)} zł`} />
-                </GlassCard>
+                {hasLpgVehicle ? (
+                  <>
+                    <GlassCard className="p-5">
+                      <div className="text-[15px] font-semibold">
+                        Cena za litr — LPG <span className="text-[13px] font-normal text-white/50">wg tankowań</span>
+                      </div>
+                      <InteractiveChart
+                        points={lpgPricePoints}
+                        color={FUEL_FG.lpg}
+                        type="line"
+                        formatValue={(v) => `${fmtDecimal(v)} zł`}
+                      />
+                    </GlassCard>
+
+                    <GlassCard className="p-5">
+                      <div className="text-[15px] font-semibold">
+                        Cena za litr — Benzyna <span className="text-[13px] font-normal text-white/50">wg tankowań</span>
+                      </div>
+                      <InteractiveChart
+                        points={benzynaPricePoints}
+                        color={FUEL_FG.benzyna}
+                        type="line"
+                        formatValue={(v) => `${fmtDecimal(v)} zł`}
+                      />
+                    </GlassCard>
+                  </>
+                ) : (
+                  <GlassCard className="p-5">
+                    <div className="text-[15px] font-semibold">
+                      Cena za litr <span className="text-[13px] font-normal text-white/50">wg tankowań</span>
+                    </div>
+                    <InteractiveChart points={pricePoints} color="#30D158" type="line" formatValue={(v) => `${fmtDecimal(v)} zł`} />
+                  </GlassCard>
+                )}
               </div>
 
               <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
