@@ -3,6 +3,7 @@
 import { GlassCard } from "@/components/ios/GlassCard";
 import { LargeTitleHeader, GlassIconButton } from "@/components/ios/NavHeader";
 import { CarIcon, PlusIcon, EllipsisIcon, ChevronRightIcon } from "@/components/ios/icons";
+import { VehicleLogo } from "@/components/VehicleLogo";
 import { FUEL_BG, FUEL_FG, FUEL_LABEL } from "@/lib/fuel-colors";
 import type { FuelEntry, Vehicle } from "@/lib/types";
 
@@ -48,7 +49,7 @@ export function GarageScreen({
                   className="flex cursor-pointer items-center gap-3.5 px-4 py-3.5 active:bg-white/[0.04]"
                 >
                   <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
-                    <CarIcon />
+                    <VehicleLogo brand={v.brand} size={24} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[17px] font-semibold tracking-[-0.43px]">

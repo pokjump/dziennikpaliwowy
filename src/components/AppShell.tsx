@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TabBar, type AppTab } from "@/components/ios/TabBar";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { DesktopDashboard } from "@/components/desktop/DesktopDashboard";
 import { Sheet, ActionSheetItem } from "@/components/ios/Sheet";
 import { GlassIconButton } from "@/components/ios/NavHeader";
 import { PlusIcon, RefreshIcon } from "@/components/ios/icons";
@@ -37,6 +39,7 @@ export function AppShell({
   initialTab?: AppTab;
   initialVehicleId?: string | null;
 }) {
+  const isDesktop = useMediaQuery("(min-width: 900px)");
   const [tab, setTab] = useState<AppTab>(initialTab);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [entriesByVehicle, setEntriesByVehicle] = useState<Record<string, FuelEntry[]>>({});
@@ -187,8 +190,8 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    if (tab === "dashboard") fetchStats(dashboardYear, dashboardVehicle);
-  }, [tab, dashboardYear, dashboardVehicle, fetchStats]);
+    if (tab === "dashboard" || isDesktop) fetchStats(dashboardYear, dashboardVehicle);
+  }, [tab, isDesktop, dashboardYear, dashboardVehicle, fetchStats]);
 
   useEffect(() => {
     setIsOffline(typeof navigator !== "undefined" && !navigator.onLine);
@@ -500,6 +503,30 @@ export function AppShell({
   const pushedVehicle = vehicles.find((v) => v.id === pushedVehicleId) || null;
   const pushedEntries = pushedVehicle ? entriesByVehicle[pushedVehicle.id] || [] : [];
   const latestOdometer = pushedVehicle ? getLatestOdometer(pushedVehicle.id) : 0;
+
+  if (isDesktop) {
+    return (
+      <div
+        className="fixed inset-0 text-white"
+        style={{
+          background:
+            "radial-gradient(circle at 15% -10%, rgba(255,159,10,0.10), transparent 45%), radial-gradient(circle at 85% 110%, rgba(10,132,255,0.10), transparent 45%), #0a0a0c",
+        }}
+      >
+        <DesktopDashboard
+          vehicles={vehicles}
+          entriesByVehicle={entriesByVehicle}
+          stats={stats}
+          fuelPrices={fuelPrices}
+          selectedVehicle={dashboardVehicle}
+          selectedYear={dashboardYear}
+          onChangeVehicle={setDashboardVehicle}
+          onChangeYear={setDashboardYear}
+        />
+        <Toast toast={toast} />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dzienniczek-paliwowy-v3';
+const CACHE_NAME = 'dzienniczek-paliwowy-v4';
 const urlsToCache = [
     '/',
     '/manifest.json',

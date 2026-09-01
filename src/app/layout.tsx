@@ -18,10 +18,6 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "Paliwo",
   },
-  icons: {
-    icon: "/icon-192.svg",
-    apple: "/icon-192.svg",
-  },
 };
 
 export const viewport = {
