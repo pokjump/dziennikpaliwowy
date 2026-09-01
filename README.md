@@ -29,8 +29,18 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deploy on Cloudflare Workers
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Primary deployment target, via the [OpenNext Cloudflare adapter](https://opennext.js.org/cloudflare):
+
+```bash
+npm run cf:deploy
+```
+
+Requires `wrangler login` once, and the three secrets set via `wrangler secret put KV_REST_API_URL`, `wrangler secret put KV_REST_API_TOKEN`, `wrangler secret put OPENAI_API_KEY`. Config lives in `wrangler.jsonc` and `open-next.config.ts`. Use `npm run cf:preview` to build and test locally before deploying.
+
+## Deploy on Vercel (fallback)
+
+The project also still deploys to the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) with no extra config — kept as a backup environment.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

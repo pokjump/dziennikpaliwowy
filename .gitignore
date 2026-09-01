@@ -45,3 +45,9 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
+/dist/
+.vinext/
+.wrangler/
+.open-next/
+cloudflare-env.d.ts
+.dev.vars
