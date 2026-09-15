@@ -15,10 +15,9 @@ interface StationsMapProps {
     origin: { lat: number; lon: number };
     stations: StationPoint[];
     onSelectStation?: (id: string) => void;
-    height?: string;
 }
 
-export default function StationsMap({ origin, stations, onSelectStation, height = "220px" }: StationsMapProps) {
+export default function StationsMap({ origin, stations, onSelectStation }: StationsMapProps) {
     const mapRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<L.Map | null>(null);
 
@@ -74,5 +73,5 @@ export default function StationsMap({ origin, stations, onSelectStation, height 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [origin.lat, origin.lon, stations]);
 
-    return <div ref={mapRef} style={{ height, width: "100%" }} className="overflow-hidden rounded-[14px]" />;
+    return <div ref={mapRef} style={{ height: "220px", width: "100%" }} className="overflow-hidden rounded-[14px]" />;
 }

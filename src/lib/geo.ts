@@ -1,4 +1,4 @@
-export interface LatLon {
+interface LatLon {
   lat: number;
   lon: number;
 }

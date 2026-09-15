@@ -8,12 +8,10 @@ export function VehicleLogo({
   brand,
   size = 22,
   colorHex = "FF9F0A",
-  className,
 }: {
   brand: string;
   size?: number;
   colorHex?: string;
-  className?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const slug = brandLogoSlug(brand);
@@ -29,7 +27,6 @@ export function VehicleLogo({
       alt=""
       width={size}
       height={size}
-      className={className}
       style={{ width: size, height: size, objectFit: "contain" }}
       draggable={false}
       onError={() => setFailed(true)}

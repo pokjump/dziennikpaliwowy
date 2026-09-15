@@ -51,7 +51,6 @@ export function FuelFormSheet({
   const [error, setError] = useState<string | null>(null);
 
   const [ocrRunning, setOcrRunning] = useState(false);
-  const [ocrStatus, setOcrStatus] = useState("");
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
@@ -110,7 +109,6 @@ export function FuelFormSheet({
 
   const runOcr = async (file: File) => {
     setOcrRunning(true);
-    setOcrStatus("Skanowanie paragonu…");
     try {
       const result = await scanReceipt(file);
 
@@ -274,7 +272,7 @@ export function FuelFormSheet({
         <div className="mt-3 rounded-[18px] bg-white/[0.14] px-4 py-3.5">
           <div className="flex items-center gap-2.5 text-[13px] text-white/70">
             <SpinnerIcon />
-            {ocrStatus}
+            Skanowanie paragonu…
           </div>
         </div>
       )}

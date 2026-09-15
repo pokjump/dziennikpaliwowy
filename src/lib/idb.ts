@@ -22,7 +22,7 @@ interface OfflineDB extends DBSchema {
 const DB_NAME = 'dzienniczek-paliwowy-offline';
 const STORE_NAME = 'offlineEntries';
 
-export async function initOfflineDB() {
+async function initOfflineDB() {
     return openDB<OfflineDB>(DB_NAME, 1, {
         upgrade(db) {
             if (!db.objectStoreNames.contains(STORE_NAME)) {

@@ -6,7 +6,6 @@ interface FuelPrices {
     benzyna95: number | null;
     diesel: number | null;
     lpg: number | null;
-    lastUpdated: string;
 }
 
 let cachedPrices: FuelPrices | null = null;
@@ -42,7 +41,6 @@ async function scrapeFuelPrices(): Promise<FuelPrices> {
                 benzyna95: parsePrice(benzyna95Match),
                 diesel: parsePrice(dieselMatch),
                 lpg: parsePrice(lpgMatch),
-                lastUpdated: new Date().toISOString(),
             };
 
             if (prices.benzyna95 || prices.diesel || prices.lpg) {
@@ -57,7 +55,6 @@ async function scrapeFuelPrices(): Promise<FuelPrices> {
         benzyna95: 6.45,
         diesel: 6.30,
         lpg: 2.85,
-        lastUpdated: new Date().toISOString(),
     };
 }
 
@@ -79,7 +76,6 @@ export async function GET() {
             benzyna95: 6.45,
             diesel: 6.30,
             lpg: 2.85,
-            lastUpdated: new Date().toISOString(),
         });
     }
 }

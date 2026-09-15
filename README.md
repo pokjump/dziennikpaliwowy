@@ -1,33 +1,15 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dzienniczek Paliwowy
 
-## Getting Started
+Aplikacja (PWA) do śledzenia wydatków na paliwo i spalania pojazdów.
+Next.js App Router, wdrażana na Cloudflare Workers przez adapter OpenNext.
 
-First, run the development server:
+## Uruchomienie lokalne
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Otwórz [http://localhost:3000](http://localhost:3000).
 
 ## Baza danych — Cloudflare D1
 
@@ -39,12 +21,14 @@ Schemat opisują pliki w `migrations/`.
 npm run db:migrate:local        # migracje na lokalnej bazie (.wrangler/state)
 npm run db:migrate              # migracje na bazie produkcyjnej
 npm run db:console "SELECT COUNT(*) FROM fuel_entries"
-npm run cf:typegen              # odśwież cloudflare-env.d.ts po zmianie bindingów
 ```
 
 `npm run dev` wstrzykuje binding D1 do Next.js przez `initOpenNextCloudflareForDev()`
 (patrz `next.config.ts`), więc lokalny dev pracuje na lokalnej kopii bazy — bez
 plików JSON i bez połączenia z produkcją.
+
+Typy bindingów trzymamy ręcznie w `src/types/cloudflare.d.ts` — `wrangler types`
+nadpisuje globalne typy DOM i psuje kod komponentów.
 
 Jednorazowy import z eksportu starej bazy (Upstash Redis, klucz `dzienniczek_db`):
 
@@ -53,14 +37,15 @@ node scripts/import-json-to-d1.mjs dzienniczek_db.json > import.sql
 npx wrangler d1 execute dziennikpaliwowy-db --remote --file=import.sql
 ```
 
-## Deploy on Cloudflare Workers
+## Deploy na Cloudflare Workers
 
-Primary deployment target, via the [OpenNext Cloudflare adapter](https://opennext.js.org/cloudflare):
+Główny cel wdrożenia, przez [adapter OpenNext](https://opennext.js.org/cloudflare):
 
 ```bash
 npm run cf:deploy
 ```
 
-Requires `wrangler login` once and `wrangler secret put OPENAI_API_KEY` (OCR paragonów).
-Baza D1 jest podpięta bindingiem, nie sekretem. Config lives in `wrangler.jsonc` and
-`open-next.config.ts`. Use `npm run cf:preview` to build and test locally before deploying.
+Wymaga jednorazowego `wrangler login` oraz `wrangler secret put OPENAI_API_KEY`
+(OCR paragonów). Baza D1 jest podpięta bindingiem, nie sekretem. Konfiguracja
+w `wrangler.jsonc` i `open-next.config.ts`. `npm run cf:preview` buduje i uruchamia
+podgląd lokalnie przed wdrożeniem.

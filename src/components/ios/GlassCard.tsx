@@ -1,15 +1,13 @@
 import { cn } from "@/lib/utils";
-import type { ReactNode, CSSProperties } from "react";
+import type { ReactNode } from "react";
 
 export function GlassCard({
   children,
   className,
-  style,
   onClick,
 }: {
   children: ReactNode;
   className?: string;
-  style?: CSSProperties;
   onClick?: () => void;
 }) {
   return (
@@ -20,7 +18,6 @@ export function GlassCard({
         onClick && "cursor-pointer active:bg-white/[0.04]",
         className
       )}
-      style={style}
     >
       {children}
     </div>

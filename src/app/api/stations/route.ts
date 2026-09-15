@@ -101,7 +101,6 @@ export async function GET(request: NextRequest) {
                     lat: elat,
                     lon: elon,
                     name: tags.name || tags.brand || "Stacja paliw",
-                    brand: tags.brand || null,
                     address: address || null,
                     services: deriveServices(tags),
                     is24h: tags["opening_hours"] === "24/7",

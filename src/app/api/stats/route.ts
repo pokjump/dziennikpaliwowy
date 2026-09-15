@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
 
         const totalDistance = Object.values(monthlyDistance).reduce((sum, d) => sum + d, 0);
 
-        const months: { month: string; cost: number; liters: number; consumption: number | null; entries: number; distance: number }[] = [];
+        const months: { month: string; cost: number; consumption: number | null; distance: number }[] = [];
 
         for (let m = 0; m < 12; m++) {
             const d = new Date(year, m, 1);
@@ -68,7 +68,6 @@ export async function GET(request: NextRequest) {
 
             const monthEntries = yearEntries.filter((e) => e.date.startsWith(monthKey));
             const monthCost = monthEntries.reduce((sum, e) => sum + e.totalCost, 0);
-            const monthLiters = monthEntries.reduce((sum, e) => sum + e.liters, 0);
             const monthConsumptionEntries = monthEntries.filter((e) => e.consumption !== null);
             const monthConsumption = monthConsumptionEntries.length > 0
                 ? monthConsumptionEntries.reduce((sum, e) => sum + e.consumption!, 0) / monthConsumptionEntries.length
@@ -78,9 +77,7 @@ export async function GET(request: NextRequest) {
             months.push({
                 month: monthLabel,
                 cost: Math.round(monthCost * 100) / 100,
-                liters: Math.round(monthLiters * 100) / 100,
                 consumption: monthConsumption !== null ? Math.round(monthConsumption * 100) / 100 : null,
-                entries: monthEntries.length,
                 distance: Math.round(distance),
             });
         }
@@ -107,7 +104,6 @@ export async function GET(request: NextRequest) {
                 id: v.id,
                 name: `${v.brand} ${v.model}`,
                 totalCost: Math.round(vYearEntries.reduce((sum, e) => sum + e.totalCost, 0) * 100) / 100,
-                totalLiters: Math.round(vYearEntries.reduce((sum, e) => sum + e.liters, 0) * 100) / 100,
                 totalDistance: Math.round(vDistance),
                 avgConsumption: vConsumption.length > 0
                     ? Math.round((vConsumption.reduce((sum, e) => sum + e.consumption!, 0) / vConsumption.length) * 100) / 100

@@ -8,23 +8,21 @@ export interface ChartPoint {
 }
 
 const WIDTH = 600;
+const HEIGHT = 190;
 const PAD_TOP = 22;
 const PAD_BOTTOM = 22;
+const MAX_LABELS = 12;
 
 export function InteractiveChart({
   points,
   color,
   type = "bar",
   formatValue = (v: number) => String(v),
-  height = 190,
-  maxLabels = 12,
 }: {
   points: ChartPoint[];
   color: string;
   type?: "bar" | "line";
   formatValue?: (v: number) => string;
-  height?: number;
-  maxLabels?: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const n = points.length;
@@ -41,7 +39,7 @@ export function InteractiveChart({
   const max = Math.max(...(definedValues.length ? definedValues : [0]), type === "bar" ? 1 : -Infinity);
   const min = type === "line" ? Math.min(...definedValues, 0) : 0;
   const range = max - min || 1;
-  const plotH = height - PAD_TOP - PAD_BOTTOM;
+  const plotH = HEIGHT - PAD_TOP - PAD_BOTTOM;
   const colWidth = WIDTH / n;
 
   const xAt = (i: number) => colWidth * i + colWidth / 2;
@@ -53,11 +51,11 @@ export function InteractiveChart({
 
   const hovered = hover != null ? points[hover] : null;
   const hoveredX = hover != null ? xAt(hover) : 0;
-  const labelStride = Math.max(1, Math.ceil(n / maxLabels));
+  const labelStride = Math.max(1, Math.ceil(n / MAX_LABELS));
 
   return (
     <div className="relative pt-7">
-      <svg viewBox={`0 0 ${WIDTH} ${height}`} width="100%" height={height} style={{ overflow: "visible", display: "block" }}>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height={HEIGHT} style={{ overflow: "visible", display: "block" }}>
         {type === "bar" &&
           points.map((p, i) => {
             const v = p.value ?? 0;
@@ -106,7 +104,7 @@ export function InteractiveChart({
             x={colWidth * i}
             y={0}
             width={colWidth}
-            height={height}
+            height={HEIGHT}
             fill="transparent"
             onMouseEnter={() => setHover(i)}
             onMouseLeave={() => setHover((h) => (h === i ? null : h))}

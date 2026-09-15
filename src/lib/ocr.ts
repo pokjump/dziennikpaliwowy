@@ -1,6 +1,6 @@
 import type { FuelType } from "./types";
 
-export interface ReceiptScanResult {
+interface ReceiptScanResult {
   date: string | null;
   fuelType: FuelType | null;
   liters: number | null;

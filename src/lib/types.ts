@@ -54,7 +54,6 @@ export interface FuelPrices {
   benzyna95: number | null;
   diesel: number | null;
   lpg: number | null;
-  lastUpdated?: string;
 }
 
 export interface FuelStation {
@@ -62,7 +61,6 @@ export interface FuelStation {
   lat: number;
   lon: number;
   name: string;
-  brand: string | null;
   address: string | null;
   services: string[];
   is24h: boolean;

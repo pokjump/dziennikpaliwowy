@@ -395,9 +395,3 @@ export async function insertOdometerReading(r: OdometerReading): Promise<void> {
         .bind(r.id, r.vehicleId, r.date, r.odometer, r.createdAt)
         .run();
 }
-
-export async function deleteOdometerReading(id: string): Promise<boolean> {
-    const db = await getD1();
-    const { meta } = await db.prepare("DELETE FROM odometer_readings WHERE id = ?").bind(id).run();
-    return meta.changes > 0;
-}

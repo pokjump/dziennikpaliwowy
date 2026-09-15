@@ -9,9 +9,7 @@ import type { FuelPrices, Vehicle } from "@/lib/types";
 interface MonthStat {
   month: string;
   cost: number;
-  liters: number;
   consumption: number | null;
-  entries: number;
   distance: number;
 }
 
@@ -19,7 +17,6 @@ interface VehicleStat {
   id: string;
   name: string;
   totalCost: number;
-  totalLiters: number;
   totalDistance: number;
   avgConsumption: number | null;
   entryCount: number;

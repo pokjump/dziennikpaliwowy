@@ -1,20 +1,11 @@
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
-export function GroupedList({ header, children }: { header?: string; children: ReactNode }) {
-  return (
-    <div>
-      {header && (
-        <div className="px-9 pb-1.5 pt-2 text-[13px] font-medium uppercase tracking-[-0.08px] text-white/60">
-          {header}
-        </div>
-      )}
-      <div className="overflow-hidden rounded-[18px] bg-white/[0.14]">{children}</div>
-    </div>
-  );
+export function GroupedList({ children }: { children: ReactNode }) {
+  return <div className="overflow-hidden rounded-[18px] bg-white/[0.14]">{children}</div>;
 }
 
-export function ListRow({
+function ListRow({
   label,
   children,
   last = false,
