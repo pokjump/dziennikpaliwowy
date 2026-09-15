@@ -10,5 +10,13 @@
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dziennikpaliwowy-db",
+      "database_id": "0a935b48-e132-4c8a-b1c5-f77de47f864b",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

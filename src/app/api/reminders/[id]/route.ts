@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
+import { deleteReminder, getReminder, updateReminder } from "@/lib/db";
 
 export async function DELETE(
     _request: Request,
@@ -7,18 +7,14 @@ export async function DELETE(
 ) {
     try {
         const { id } = await params;
-        const db = await readDbAsync();
 
-        const index = db.reminders.findIndex((r) => r.id === id);
-        if (index === -1) {
+        const removed = await deleteReminder(id);
+        if (!removed) {
             return NextResponse.json(
                 { error: "Przypomnienie nie zostało znalezione." },
                 { status: 404 }
             );
         }
-
-        db.reminders.splice(index, 1);
-        await writeDbAsync(db);
 
         return NextResponse.json({ success: true });
     } catch (error) {
@@ -37,9 +33,8 @@ export async function PUT(
     try {
         const { id } = await params;
         const body = await request.json();
-        const db = await readDbAsync();
 
-        const reminder = db.reminders.find((r) => r.id === id);
+        const reminder = await getReminder(id);
         if (!reminder) {
             return NextResponse.json(
                 { error: "Przypomnienie nie zostało znalezione." },
@@ -54,7 +49,7 @@ export async function PUT(
         if (body.mileageTarget !== undefined) reminder.mileageTarget = body.mileageTarget;
         if (body.triggerType !== undefined) reminder.triggerType = body.triggerType;
 
-        await writeDbAsync(db);
+        await updateReminder(reminder);
         return NextResponse.json(reminder);
     } catch (error) {
         console.error("PUT /api/reminders/[id] error:", error);

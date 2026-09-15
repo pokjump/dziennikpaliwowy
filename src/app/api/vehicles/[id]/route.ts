@@ -1,27 +1,29 @@
 import { NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
+import { deleteVehicle, getVehicle, updateVehicle } from "@/lib/db";
 
 export async function DELETE(
     _request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    const { id } = await params;
-    const db = await readDbAsync();
+    try {
+        const { id } = await params;
 
-    const vehicleIndex = db.vehicles.findIndex((v) => v.id === id);
-    if (vehicleIndex === -1) {
+        const removed = await deleteVehicle(id);
+        if (!removed) {
+            return NextResponse.json(
+                { error: "Pojazd nie został znaleziony." },
+                { status: 404 }
+            );
+        }
+
+        return NextResponse.json({ success: true });
+    } catch (error) {
+        console.error("DELETE /api/vehicles/[id] error:", error);
         return NextResponse.json(
-            { error: "Pojazd nie został znaleziony." },
-            { status: 404 }
+            { error: `Błąd serwera: ${error instanceof Error ? error.message : "nieznany"}` },
+            { status: 500 }
         );
     }
-
-    db.vehicles.splice(vehicleIndex, 1);
-    db.fuelEntries = db.fuelEntries.filter((e) => e.vehicleId !== id);
-    db.reminders = db.reminders.filter((r) => r.vehicleId !== id);
-    await writeDbAsync(db);
-
-    return NextResponse.json({ success: true });
 }
 
 export async function PUT(
@@ -33,8 +35,7 @@ export async function PUT(
         const body = await request.json();
         const { brand, model, fuelType, tankCapacity, secondaryTankCapacity } = body;
 
-        const db = await readDbAsync();
-        const vehicle = db.vehicles.find((v) => v.id === id);
+        const vehicle = await getVehicle(id);
         if (!vehicle) {
             return NextResponse.json(
                 { error: "Pojazd nie został znaleziony." },
@@ -66,7 +67,7 @@ export async function PUT(
             }
         }
 
-        await writeDbAsync(db);
+        await updateVehicle(vehicle);
         return NextResponse.json(vehicle);
     } catch (error) {
         console.error("PUT /api/vehicles/[id] error:", error);

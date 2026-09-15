@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
+import { insertVehicle, listVehicles } from "@/lib/db";
+import type { Vehicle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
-        const db = await readDbAsync();
-        return NextResponse.json(db.vehicles);
+        return NextResponse.json(await listVehicles());
     } catch (error) {
         console.error("GET /api/vehicles error:", error);
         return NextResponse.json(
@@ -55,20 +55,18 @@ export async function POST(request: Request) {
             }
         }
 
-        const db = await readDbAsync();
-        const vehicle = {
+        const vehicle: Vehicle = {
             id: crypto.randomUUID(),
             brand: brand.trim(),
             model: model.trim(),
             fuelType,
             tankCapacity: tankCap,
-            secondaryFuelType: fuelType === "lpg" ? "benzyna" as const : null,
+            secondaryFuelType: fuelType === "lpg" ? "benzyna" : null,
             secondaryTankCapacity: secondaryTankCap,
             createdAt: new Date().toISOString(),
         };
 
-        db.vehicles.push(vehicle);
-        await writeDbAsync(db);
+        await insertVehicle(vehicle);
 
         return NextResponse.json(vehicle, { status: 201 });
     } catch (error) {

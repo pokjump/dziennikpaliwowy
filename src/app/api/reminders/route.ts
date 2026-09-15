@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
-import type { ReminderTrigger } from "@/lib/types";
+import { insertReminder, listReminders } from "@/lib/db";
+import type { Reminder, ReminderTrigger } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +15,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const db = await readDbAsync();
-        const reminders = db.reminders
-            .filter((r) => r.vehicleId === vehicleId)
-            .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
-        return NextResponse.json(reminders);
+        return NextResponse.json(await listReminders(vehicleId));
     } catch (error) {
         console.error("GET /api/reminders error:", error);
         return NextResponse.json({ error: "Błąd serwera." }, { status: 500 });
@@ -62,8 +58,7 @@ export async function POST(request: Request) {
             );
         }
 
-        const db = await readDbAsync();
-        const reminder = {
+        const reminder: Reminder = {
             id: crypto.randomUUID(),
             vehicleId,
             type,
@@ -75,8 +70,7 @@ export async function POST(request: Request) {
             ...(resolvedTrigger === "mileage" && { mileageTarget: Number(mileageTarget) }),
         };
 
-        db.reminders.push(reminder);
-        await writeDbAsync(db);
+        await insertReminder(reminder);
 
         return NextResponse.json(reminder, { status: 201 });
     } catch (error) {

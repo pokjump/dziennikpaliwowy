@@ -29,6 +29,30 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Baza danych — Cloudflare D1
+
+Dane (pojazdy, tankowania, przypomnienia, odczyty licznika) trzyma baza D1
+`dziennikpaliwowy-db`, podpięta jako binding `DB` w `wrangler.jsonc`.
+Schemat opisują pliki w `migrations/`.
+
+```bash
+npm run db:migrate:local        # migracje na lokalnej bazie (.wrangler/state)
+npm run db:migrate              # migracje na bazie produkcyjnej
+npm run db:console "SELECT COUNT(*) FROM fuel_entries"
+npm run cf:typegen              # odśwież cloudflare-env.d.ts po zmianie bindingów
+```
+
+`npm run dev` wstrzykuje binding D1 do Next.js przez `initOpenNextCloudflareForDev()`
+(patrz `next.config.ts`), więc lokalny dev pracuje na lokalnej kopii bazy — bez
+plików JSON i bez połączenia z produkcją.
+
+Jednorazowy import z eksportu starej bazy (Upstash Redis, klucz `dzienniczek_db`):
+
+```bash
+node scripts/import-json-to-d1.mjs dzienniczek_db.json > import.sql
+npx wrangler d1 execute dziennikpaliwowy-db --remote --file=import.sql
+```
+
 ## Deploy on Cloudflare Workers
 
 Primary deployment target, via the [OpenNext Cloudflare adapter](https://opennext.js.org/cloudflare):
@@ -37,10 +61,6 @@ Primary deployment target, via the [OpenNext Cloudflare adapter](https://opennex
 npm run cf:deploy
 ```
 
-Requires `wrangler login` once, and the three secrets set via `wrangler secret put KV_REST_API_URL`, `wrangler secret put KV_REST_API_TOKEN`, `wrangler secret put OPENAI_API_KEY`. Config lives in `wrangler.jsonc` and `open-next.config.ts`. Use `npm run cf:preview` to build and test locally before deploying.
-
-## Deploy on Vercel (fallback)
-
-The project also still deploys to the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) with no extra config — kept as a backup environment.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Requires `wrangler login` once and `wrangler secret put OPENAI_API_KEY` (OCR paragonów).
+Baza D1 jest podpięta bindingiem, nie sekretem. Config lives in `wrangler.jsonc` and
+`open-next.config.ts`. Use `npm run cf:preview` to build and test locally before deploying.

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
+import { getVehicle, insertFuelEntry, listFuelEntries, listFuelEntriesByFuelType } from "@/lib/db";
+import type { FuelEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +15,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const db = await readDbAsync();
-        const entries = db.fuelEntries
-            .filter((e) => e.vehicleId === vehicleId)
-            .sort((a, b) => b.odometer - a.odometer);
-        return NextResponse.json(entries);
+        return NextResponse.json(await listFuelEntries(vehicleId));
     } catch (error) {
         console.error("GET /api/fuel-entries error:", error);
         return NextResponse.json({ error: "Błąd serwera." }, { status: 500 });
@@ -62,9 +59,7 @@ export async function POST(request: Request) {
             );
         }
 
-        const db = await readDbAsync();
-
-        const vehicle = db.vehicles.find((v) => v.id === vehicleId);
+        const vehicle = await getVehicle(vehicleId);
         if (!vehicle) {
             return NextResponse.json(
                 { error: "Pojazd nie został znaleziony." },
@@ -76,9 +71,7 @@ export async function POST(request: Request) {
         const isLpgRanOut = lpgRanOut === true;
         const kmOnBenzynaAfterLpgOutNum = isLpgRanOut ? Math.max(0, Number(kmOnBenzynaAfterLpgOut) || 0) : 0;
 
-        const sameFuelEntries = db.fuelEntries
-            .filter((e) => e.vehicleId === vehicleId && e.fuelType === entryFuelType)
-            .sort((a, b) => a.odometer - b.odometer);
+        const sameFuelEntries = await listFuelEntriesByFuelType(vehicleId, entryFuelType);
 
         if (sameFuelEntries.length > 0) {
             const lastEntry = sameFuelEntries[sameFuelEntries.length - 1];
@@ -120,7 +113,7 @@ export async function POST(request: Request) {
 
         const totalCost = Math.round(litersNum * priceNum * 100) / 100;
 
-        const entry = {
+        const entry: FuelEntry = {
             id: crypto.randomUUID(),
             vehicleId,
             date,
@@ -136,8 +129,7 @@ export async function POST(request: Request) {
             createdAt: new Date().toISOString(),
         };
 
-        db.fuelEntries.push(entry);
-        await writeDbAsync(db);
+        await insertFuelEntry(entry);
 
         return NextResponse.json(entry, { status: 201 });
     } catch (error) {

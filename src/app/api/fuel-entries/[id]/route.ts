@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
+import {
+    deleteFuelEntry,
+    getFuelEntry,
+    getVehicle,
+    listFuelEntriesByFuelType,
+    updateFuelEntry,
+} from "@/lib/db";
 
 export async function DELETE(
     _request: Request,
@@ -7,18 +13,14 @@ export async function DELETE(
 ) {
     try {
         const { id } = await params;
-        const db = await readDbAsync();
 
-        const entryIndex = db.fuelEntries.findIndex((e) => e.id === id);
-        if (entryIndex === -1) {
+        const removed = await deleteFuelEntry(id);
+        if (!removed) {
             return NextResponse.json(
                 { error: "Wpis nie został znaleziony." },
                 { status: 404 }
             );
         }
-
-        db.fuelEntries.splice(entryIndex, 1);
-        await writeDbAsync(db);
 
         return NextResponse.json({ success: true });
     } catch (error) {
@@ -39,8 +41,7 @@ export async function PUT(
         const body = await request.json();
         const { date, odometer, liters, pricePerLiter, fullTank, fuelType, lpgRanOut, kmOnBenzynaAfterLpgOut } = body;
 
-        const db = await readDbAsync();
-        const entry = db.fuelEntries.find((e) => e.id === id);
+        const entry = await getFuelEntry(id);
         if (!entry) {
             return NextResponse.json(
                 { error: "Wpis nie został znaleziony." },
@@ -86,11 +87,14 @@ export async function PUT(
         entry.totalCost = Math.round(entry.liters * entry.pricePerLiter * 100) / 100;
 
         if (entry.fullTank) {
-            const vehicle = db.vehicles.find((v) => v.id === entry.vehicleId);
+            const vehicle = await getVehicle(entry.vehicleId);
             if (vehicle) {
-                const sameFuelEntries = db.fuelEntries
-                    .filter((e) => e.vehicleId === entry.vehicleId && e.fuelType === entry.fuelType)
-                    .sort((a, b) => a.odometer - b.odometer);
+                const sameFuelEntries = [
+                    ...(await listFuelEntriesByFuelType(entry.vehicleId, entry.fuelType)).filter(
+                        (e) => e.id !== entry.id
+                    ),
+                    entry,
+                ].sort((a, b) => a.odometer - b.odometer);
 
                 const currentIndex = sameFuelEntries.findIndex((e) => e.id === entry.id);
                 if (currentIndex > 0) {
@@ -117,7 +121,7 @@ export async function PUT(
             }
         }
 
-        await writeDbAsync(db);
+        await updateFuelEntry(entry);
         return NextResponse.json(entry);
     } catch (error) {
         console.error("PUT /api/fuel-entries/[id] error:", error);

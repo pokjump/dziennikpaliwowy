@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readDbAsync, writeDbAsync } from "@/lib/db";
+import { getLatestOdometer, insertOdometerReading, listOdometerReadings } from "@/lib/db";
+import type { OdometerReading } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +15,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const db = await readDbAsync();
-        const readings = db.odometerReadings
-            .filter((r) => r.vehicleId === vehicleId)
-            .sort((a, b) => b.odometer - a.odometer);
-        return NextResponse.json(readings);
+        return NextResponse.json(await listOdometerReadings(vehicleId));
     } catch (error) {
         console.error("GET /api/odometer-readings error:", error);
         return NextResponse.json({ error: "Błąd serwera." }, { status: 500 });
@@ -45,15 +42,7 @@ export async function POST(request: Request) {
             );
         }
 
-        const db = await readDbAsync();
-
-        const latestFromEntries = db.fuelEntries
-            .filter((e) => e.vehicleId === vehicleId)
-            .reduce((max, e) => Math.max(max, e.odometer), 0);
-        const latestFromReadings = db.odometerReadings
-            .filter((r) => r.vehicleId === vehicleId)
-            .reduce((max, r) => Math.max(max, r.odometer), 0);
-        const currentLatest = Math.max(latestFromEntries, latestFromReadings);
+        const currentLatest = await getLatestOdometer(vehicleId);
 
         if (odometerNum <= currentLatest) {
             return NextResponse.json(
@@ -62,7 +51,7 @@ export async function POST(request: Request) {
             );
         }
 
-        const reading = {
+        const reading: OdometerReading = {
             id: crypto.randomUUID(),
             vehicleId,
             date,
@@ -70,8 +59,7 @@ export async function POST(request: Request) {
             createdAt: new Date().toISOString(),
         };
 
-        db.odometerReadings.push(reading);
-        await writeDbAsync(db);
+        await insertOdometerReading(reading);
 
         return NextResponse.json(reading, { status: 201 });
     } catch (error) {

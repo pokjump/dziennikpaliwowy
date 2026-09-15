@@ -49,5 +49,9 @@ next-env.d.ts
 .vinext/
 .wrangler/
 .open-next/
-cloudflare-env.d.ts
 .dev.vars
+
+# eksport bazy z Redisa / wygenerowany import SQL
+dzienniczek_db.json
+import.sql
+cloudflare-env.d.ts

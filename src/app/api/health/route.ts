@@ -1,43 +1,31 @@
 import { NextResponse } from "next/server";
+import { getD1 } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
 
 export async function GET() {
-    const diagnostics: Record<string, string> = {};
+    const diagnostics: Record<string, string | number> = {};
 
-    diagnostics.hasUrl = process.env.KV_REST_API_URL ? "yes" : "no";
-    diagnostics.hasToken = process.env.KV_REST_API_TOKEN ? "yes" : "no";
-    diagnostics.nodeVersion = process.version;
+    try {
+        const db = await getD1();
+        diagnostics.d1Binding = "ok";
 
-    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-        try {
-            const res = await fetch(`${process.env.KV_REST_API_URL}/ping`, {
-                headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}` },
-                cache: "no-store",
-            });
-            const json = await res.json();
-            diagnostics.upstashPing = json.result || "failed";
-            diagnostics.upstashStatus = String(res.status);
-        } catch (error) {
-            diagnostics.upstashPing = "error";
-            diagnostics.upstashError = error instanceof Error ? error.message : "unknown";
-        }
+        const counts = await db.batch<{ n: number }>([
+            db.prepare("SELECT COUNT(*) AS n FROM vehicles"),
+            db.prepare("SELECT COUNT(*) AS n FROM fuel_entries"),
+            db.prepare("SELECT COUNT(*) AS n FROM reminders"),
+            db.prepare("SELECT COUNT(*) AS n FROM odometer_readings"),
+        ]);
 
-        try {
-            const res = await fetch(`${process.env.KV_REST_API_URL}/set/test_key`, {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}`,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ test: true }),
-                cache: "no-store",
-            });
-            diagnostics.upstashSet = String(res.status);
-        } catch (error) {
-            diagnostics.upstashSet = error instanceof Error ? error.message : "error";
-        }
+        diagnostics.vehicles = counts[0].results[0]?.n ?? 0;
+        diagnostics.fuelEntries = counts[1].results[0]?.n ?? 0;
+        diagnostics.reminders = counts[2].results[0]?.n ?? 0;
+        diagnostics.odometerReadings = counts[3].results[0]?.n ?? 0;
+        diagnostics.status = "ok";
+    } catch (error) {
+        diagnostics.status = "error";
+        diagnostics.error = error instanceof Error ? error.message : "nieznany";
+        return NextResponse.json(diagnostics, { status: 500 });
     }
 
     return NextResponse.json(diagnostics);
