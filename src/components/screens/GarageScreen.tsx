@@ -10,6 +10,7 @@ import type { FuelEntry, Vehicle } from "@/lib/types";
 export function GarageScreen({
   vehicles,
   loading,
+  inactiveVehicleIds,
   entriesByVehicle,
   onOpenVehicle,
   onAddVehicle,
@@ -17,8 +18,9 @@ export function GarageScreen({
 }: {
   vehicles: Vehicle[];
   loading: boolean;
+  inactiveVehicleIds: Set<string>;
   entriesByVehicle: Record<string, FuelEntry[]>;
-  onOpenVehicle: (id: string) => void;
+  onOpenVehicle: (vehicle: Vehicle) => void;
   onAddVehicle: () => void;
   onOpenActions: (vehicle: Vehicle) => void;
 }) {
@@ -51,9 +53,12 @@ export function GarageScreen({
                 : `${v.tankCapacity} l`;
             const count = entriesByVehicle[v.id]?.length ?? 0;
             return (
-              <GlassCard key={v.id}>
+              <GlassCard
+                key={v.id}
+                className={inactiveVehicleIds.has(v.id) ? "opacity-45 grayscale transition-opacity" : "transition-opacity"}
+              >
                 <div
-                  onClick={() => onOpenVehicle(v.id)}
+                  onClick={() => onOpenVehicle(v)}
                   className="flex cursor-pointer items-center gap-3.5 px-4 py-3.5 active:bg-white/[0.04]"
                 >
                   <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-[rgba(255,159,10,0.16)]">
@@ -90,7 +95,7 @@ export function GarageScreen({
                 </div>
                 <div className="ml-[74px] h-px bg-white/[0.15]" />
                 <div
-                  onClick={() => onOpenVehicle(v.id)}
+                  onClick={() => onOpenVehicle(v)}
                   className="flex cursor-pointer items-center justify-between py-[11px] pl-[74px] pr-4 active:bg-white/[0.04]"
                 >
                   <span className="text-[15px] font-medium text-[#FF9F0A]">Historia tankowań</span>

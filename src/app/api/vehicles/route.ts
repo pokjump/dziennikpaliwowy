@@ -64,6 +64,7 @@ export async function POST(request: Request) {
             secondaryFuelType: fuelType === "lpg" ? "benzyna" : null,
             secondaryTankCapacity: secondaryTankCap,
             createdAt: new Date().toISOString(),
+            unlockedAt: null,
         };
 
         await insertVehicle(vehicle);

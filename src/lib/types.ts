@@ -9,6 +9,7 @@ export interface Vehicle {
   secondaryFuelType: "benzyna" | null;
   secondaryTankCapacity: number | null;
   createdAt: string;
+  unlockedAt: string | null;
 }
 
 export interface FuelEntry {

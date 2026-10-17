@@ -29,6 +29,7 @@ interface VehicleRow {
     secondary_fuel_type: "benzyna" | null;
     secondary_tank_capacity: number | null;
     created_at: string;
+    unlocked_at: string | null;
 }
 
 interface FuelEntryRow {
@@ -77,6 +78,7 @@ function toVehicle(r: VehicleRow): Vehicle {
         secondaryFuelType: r.secondary_fuel_type,
         secondaryTankCapacity: r.secondary_tank_capacity,
         createdAt: r.created_at,
+        unlockedAt: r.unlocked_at,
     };
 }
 
@@ -287,6 +289,15 @@ export async function updateVehicle(v: Vehicle): Promise<void> {
             v.id
         )
         .run();
+}
+
+export async function unlockVehicle(id: string, unlockedAt: string): Promise<boolean> {
+    const db = await getD1();
+    const result = await db
+        .prepare("UPDATE vehicles SET unlocked_at = ? WHERE id = ?")
+        .bind(unlockedAt, id)
+        .run();
+    return result.meta.changes > 0;
 }
 
 export async function deleteVehicle(id: string): Promise<boolean> {

@@ -2,6 +2,8 @@ export interface AlertState {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
+  destructive?: boolean;
   onConfirm: () => void;
 }
 
@@ -26,12 +28,13 @@ export function AlertDialog({ alert, onCancel }: { alert: AlertState | null; onC
             onClick={onCancel}
             className="flex-1 cursor-pointer py-3 text-center text-[16px] text-[#FF9F0A] active:bg-white/5"
           >
-            Anuluj
+            {alert.cancelLabel ?? "Anuluj"}
           </div>
           <div className="w-px bg-white/[0.15]" />
           <div
             onClick={alert.onConfirm}
-            className="flex-1 cursor-pointer py-3 text-center text-[16px] font-semibold text-[#FF453A] active:bg-white/5"
+            className="flex-1 cursor-pointer py-3 text-center text-[16px] font-semibold active:bg-white/5"
+            style={{ color: alert.destructive === false ? "#FF9F0A" : "#FF453A" }}
           >
             {alert.confirmLabel}
           </div>

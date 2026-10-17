@@ -20,6 +20,7 @@ import { OdometerFormSheet, type OdometerFormValues } from "@/components/sheets/
 import { getOfflineEntries, saveOfflineEntry, clearOfflineEntry } from "@/lib/idb";
 import { requestNotificationPermission, showReminderNotification } from "@/lib/sw-register";
 import { exportEntriesToCsv, exportEntriesToExcel } from "@/lib/export";
+import { isVehicleInactive } from "@/lib/activity";
 import type { FuelEntry, FuelPrices, GarageData, OdometerReading, Reminder, Vehicle } from "@/lib/types";
 
 type SheetState =
@@ -63,6 +64,7 @@ export function AppShell({
   const [toast, setToast] = useState<ToastState | null>(null);
   const [alert, setAlert] = useState<AlertState | null>(null);
 
+  const [now] = useState(() => Date.now());
   const [isOffline, setIsOffline] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
   const notifCheckedRef = useRef<Record<string, boolean>>({});
@@ -232,6 +234,45 @@ export function AppShell({
     fetchVehicleExtras(id);
   };
   const closeVehicle = () => setPushedVehicleId(null);
+
+  const inactiveVehicleIds = new Set(
+    vehicles
+      .filter((v) => isVehicleInactive(v, entriesByVehicle[v.id], odometerReadingsByVehicle[v.id], now))
+      .map((v) => v.id)
+  );
+  const activeVehicles = vehicles.filter((v) => !inactiveVehicleIds.has(v.id));
+  const quickActionVehicles = activeVehicles.length > 0 ? activeVehicles : vehicles;
+
+  const openVehicleFromGarage = (vehicle: Vehicle) => {
+    if (!inactiveVehicleIds.has(vehicle.id)) {
+      openVehicle(vehicle.id);
+      return;
+    }
+    setAlert({
+      title: "Odblokować pojazd?",
+      message: `${vehicle.brand} ${vehicle.model} nie ma wpisów od ponad miesiąca.`,
+      confirmLabel: "Tak",
+      cancelLabel: "Nie",
+      destructive: false,
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/vehicles/${vehicle.id}/unlock`, { method: "POST" });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            showToast(data.error || "Nie udało się odblokować pojazdu.", "error");
+            return;
+          }
+          const unlocked: Vehicle = await res.json();
+          setVehicles((prev) => prev.map((v) => (v.id === unlocked.id ? unlocked : v)));
+          openVehicle(unlocked.id);
+        } catch {
+          showToast("Błąd połączenia z serwerem.", "error");
+        } finally {
+          setAlert(null);
+        }
+      },
+    });
+  };
 
   const handleSubmitVehicleForm = async (values: VehicleFormValues) => {
     const editing = sheet && sheet.type === "vehicleForm" ? sheet.vehicle : null;
@@ -452,8 +493,8 @@ export function AppShell({
   };
 
   const openQuickAction = (purpose: "fuel" | "odometer") => {
-    if (vehicles.length === 1) {
-      selectVehicleForQuickAction(vehicles[0], purpose);
+    if (quickActionVehicles.length === 1) {
+      selectVehicleForQuickAction(quickActionVehicles[0], purpose);
     } else {
       setSheet({ type: "quickVehiclePicker", purpose });
     }
@@ -531,8 +572,9 @@ export function AppShell({
           <GarageScreen
             vehicles={vehicles}
             loading={!vehiclesLoaded}
+            inactiveVehicleIds={inactiveVehicleIds}
             entriesByVehicle={entriesByVehicle}
-            onOpenVehicle={openVehicle}
+            onOpenVehicle={openVehicleFromGarage}
             onAddVehicle={() => setSheet({ type: "vehicleForm", vehicle: null })}
             onOpenActions={(vehicle) => setSheet({ type: "vehicleActions", vehicle })}
           />
@@ -634,8 +676,8 @@ export function AppShell({
         onClose={() => setSheet(null)}
       >
         {sheet && sheet.type === "quickVehiclePicker" && (
-          vehicles.length > 0 ? (
-            vehicles.map((v, i) => (
+          quickActionVehicles.length > 0 ? (
+            quickActionVehicles.map((v, i) => (
               <ActionSheetItem key={v.id} label={`${v.brand} ${v.model}`} onClick={() => handleQuickPickVehicle(v)} hasBorder={i > 0} />
             ))
           ) : (
