@@ -2,6 +2,10 @@
 
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+const FLICK_VELOCITY = 0.8;
+const CLOSE_MS = 280;
+const EASE = "cubic-bezier(0.32,0.72,0,1)";
+
 export function Sheet({
   open,
   title,
@@ -19,27 +23,50 @@ export function Sheet({
 }) {
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const startY = useRef<number | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [cardHeight, setCardHeight] = useState(1);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(null);
 
   const onGrabberDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    startY.current = e.clientY;
+    if (closing) return;
+    drag.current = { startY: e.clientY, lastY: e.clientY, lastT: e.timeStamp, velocity: 0 };
+    setCardHeight(cardRef.current?.offsetHeight || 1);
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const onGrabberMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (startY.current === null) return;
-    const dy = e.clientY - startY.current;
-    const max = dy > 0 ? 140 : 22;
-    const damped = Math.sign(dy) * max * (1 - Math.exp(-Math.abs(dy) / 90));
-    setDragY(damped);
+    const d = drag.current;
+    if (!d) return;
+    const dt = e.timeStamp - d.lastT;
+    if (dt > 0) d.velocity = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    setDragY(Math.max(0, e.clientY - d.startY));
   };
 
   const onGrabberEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
-    startY.current = null;
+    const d = drag.current;
+    drag.current = null;
     setDragging(false);
-    setDragY(0);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (!d) return;
+
+    const dy = Math.max(0, e.clientY - d.startY);
+    const velocity = e.timeStamp - d.lastT > 100 ? 0 : d.velocity;
+    const dismiss = e.type === "pointerup" && (dy > cardHeight / 2 || (dy > 0 && velocity > FLICK_VELOCITY));
+    if (!dismiss) {
+      setDragY(0);
+      return;
+    }
+    setClosing(true);
+    setDragY(cardHeight);
+    setTimeout(() => {
+      setClosing(false);
+      setDragY(0);
+      onClose();
+    }, CLOSE_MS);
   };
 
   if (!open) return null;
@@ -48,17 +75,22 @@ export function Sheet({
       <div
         onClick={onClose}
         className="fixed inset-0 z-40 bg-black/50"
-        style={{ animation: "fadein 0.3s ease" }}
+        style={{
+          animation: "fadein 0.3s ease",
+          opacity: 1 - Math.min(1, dragY / cardHeight),
+          transition: dragging ? "none" : `opacity ${closing ? CLOSE_MS : 400}ms ${EASE}`,
+        }}
       />
       <div
         className="fixed inset-0 z-50 flex flex-col justify-end"
         style={{ animation: "sheetup 0.5s cubic-bezier(0.34,1.2,0.42,1)", pointerEvents: "none" }}
       >
         <div
+          ref={cardRef}
           className="pointer-events-auto flex max-h-[88%] flex-col rounded-t-[38px] border-t-[0.5px] border-white/[0.14] bg-[rgba(28,28,30,0.92)] backdrop-blur-2xl backdrop-saturate-[1.8] shadow-[0_-12px_48px_rgba(0,0,0,0.55)]"
           style={{
             transform: `translateY(${dragY}px)`,
-            transition: dragging ? "none" : "transform 0.55s cubic-bezier(0.34,1.56,0.64,1)",
+            transition: dragging ? "none" : `transform ${closing ? CLOSE_MS : 400}ms ${EASE}`,
           }}
         >
           <div
@@ -66,7 +98,7 @@ export function Sheet({
             onPointerMove={onGrabberMove}
             onPointerUp={onGrabberEnd}
             onPointerCancel={onGrabberEnd}
-            className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing"
+            className="relative z-10 -mb-2 flex cursor-grab touch-none justify-center pb-3 pt-2.5 active:cursor-grabbing"
             style={{ WebkitTapHighlightColor: "transparent" }}
           >
             <div
