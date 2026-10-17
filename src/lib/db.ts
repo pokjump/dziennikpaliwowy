@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type {
     Database,
     FuelEntry,
+    GarageData,
     OdometerReading,
     Reminder,
     Vehicle,
@@ -138,6 +139,26 @@ export async function readDbAsync(): Promise<Database> {
         fuelEntries: rows<FuelEntryRow>(fuelEntries).map(toFuelEntry),
         reminders: rows<ReminderRow>(reminders).map(toReminder),
         odometerReadings: rows<OdometerReadingRow>(odometerReadings).map(toOdometerReading),
+    };
+}
+
+function groupByVehicle<T extends { vehicleId: string }>(
+    vehicles: Vehicle[],
+    items: T[]
+): Record<string, T[]> {
+    const groups: Record<string, T[]> = Object.fromEntries(vehicles.map((v) => [v.id, []]));
+    for (const item of items) groups[item.vehicleId]?.push(item);
+    return groups;
+}
+
+export async function readGarageAsync(): Promise<GarageData> {
+    const { vehicles, fuelEntries, reminders, odometerReadings } = await readDbAsync();
+
+    return {
+        vehicles,
+        entriesByVehicle: groupByVehicle(vehicles, [...fuelEntries].reverse()),
+        remindersByVehicle: groupByVehicle(vehicles, reminders),
+        odometerReadingsByVehicle: groupByVehicle(vehicles, [...odometerReadings].reverse()),
     };
 }
 

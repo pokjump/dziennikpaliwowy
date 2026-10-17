@@ -9,12 +9,14 @@ import type { FuelEntry, Vehicle } from "@/lib/types";
 
 export function GarageScreen({
   vehicles,
+  loading,
   entriesByVehicle,
   onOpenVehicle,
   onAddVehicle,
   onOpenActions,
 }: {
   vehicles: Vehicle[];
+  loading: boolean;
   entriesByVehicle: Record<string, FuelEntry[]>;
   onOpenVehicle: (id: string) => void;
   onAddVehicle: () => void;
@@ -34,7 +36,13 @@ export function GarageScreen({
         }
       />
 
-      {vehicles.length > 0 ? (
+      {loading ? (
+        <div className="flex flex-col gap-3 px-4 pt-1">
+          {[0, 1].map((i) => (
+            <div key={i} className="h-[115px] animate-pulse rounded-[22px] bg-white/[0.06]" />
+          ))}
+        </div>
+      ) : vehicles.length > 0 ? (
         <div className="flex flex-col gap-3 px-4 pt-1">
           {vehicles.map((v) => {
             const tankLabel =

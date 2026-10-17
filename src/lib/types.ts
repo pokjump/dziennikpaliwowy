@@ -73,3 +73,10 @@ export interface Database {
   reminders: Reminder[];
   odometerReadings: OdometerReading[];
 }
+
+export interface GarageData {
+  vehicles: Vehicle[];
+  entriesByVehicle: Record<string, FuelEntry[]>;
+  remindersByVehicle: Record<string, Reminder[]>;
+  odometerReadingsByVehicle: Record<string, OdometerReading[]>;
+}

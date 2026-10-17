@@ -20,7 +20,7 @@ import { OdometerFormSheet, type OdometerFormValues } from "@/components/sheets/
 import { getOfflineEntries, saveOfflineEntry, clearOfflineEntry } from "@/lib/idb";
 import { requestNotificationPermission, showReminderNotification } from "@/lib/sw-register";
 import { exportEntriesToCsv, exportEntriesToExcel } from "@/lib/export";
-import type { FuelEntry, FuelPrices, OdometerReading, Reminder, Vehicle } from "@/lib/types";
+import type { FuelEntry, FuelPrices, GarageData, OdometerReading, Reminder, Vehicle } from "@/lib/types";
 
 type SheetState =
   | { type: "vehicleForm"; vehicle: Vehicle | null }
@@ -35,16 +35,21 @@ type SheetState =
 export function AppShell({
   initialTab = "garage",
   initialVehicleId = null,
+  initialData = null,
 }: {
   initialTab?: AppTab;
   initialVehicleId?: string | null;
+  initialData?: GarageData | null;
 }) {
   const isDesktop = useMediaQuery("(min-width: 900px)");
   const [tab, setTab] = useState<AppTab>(initialTab);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [entriesByVehicle, setEntriesByVehicle] = useState<Record<string, FuelEntry[]>>({});
-  const [remindersByVehicle, setRemindersByVehicle] = useState<Record<string, Reminder[]>>({});
-  const [odometerReadingsByVehicle, setOdometerReadingsByVehicle] = useState<Record<string, OdometerReading[]>>({});
+  const [vehicles, setVehicles] = useState<Vehicle[]>(initialData?.vehicles ?? []);
+  const [vehiclesLoaded, setVehiclesLoaded] = useState(initialData !== null);
+  const [entriesByVehicle, setEntriesByVehicle] = useState<Record<string, FuelEntry[]>>(initialData?.entriesByVehicle ?? {});
+  const [remindersByVehicle, setRemindersByVehicle] = useState<Record<string, Reminder[]>>(initialData?.remindersByVehicle ?? {});
+  const [odometerReadingsByVehicle, setOdometerReadingsByVehicle] = useState<Record<string, OdometerReading[]>>(
+    initialData?.odometerReadingsByVehicle ?? {}
+  );
   const [fuelPrices, setFuelPrices] = useState<FuelPrices | null>(null);
 
   const [pushedVehicleId, setPushedVehicleId] = useState<string | null>(initialVehicleId);
@@ -71,24 +76,14 @@ export function AppShell({
 
   const fetchVehicles = useCallback(async () => {
     try {
-      const res = await fetch("/api/vehicles");
-      const data: Vehicle[] = await res.json();
-      setVehicles(data);
-      const pairs = await Promise.all(
-        data.map(async (v) => {
-          try {
-            const [entriesRes, readingsRes] = await Promise.all([
-              fetch(`/api/fuel-entries?vehicleId=${v.id}`),
-              fetch(`/api/odometer-readings?vehicleId=${v.id}`),
-            ]);
-            return [v.id, entriesRes.ok ? await entriesRes.json() : [], readingsRes.ok ? await readingsRes.json() : []] as const;
-          } catch {
-            return [v.id, [], []] as const;
-          }
-        })
-      );
-      setEntriesByVehicle((prev) => ({ ...prev, ...Object.fromEntries(pairs.map(([id, entries]) => [id, entries])) }));
-      setOdometerReadingsByVehicle((prev) => ({ ...prev, ...Object.fromEntries(pairs.map(([id, , readings]) => [id, readings])) }));
+      const res = await fetch("/api/garage");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: GarageData = await res.json();
+      setVehicles(data.vehicles);
+      setEntriesByVehicle(data.entriesByVehicle);
+      setRemindersByVehicle(data.remindersByVehicle);
+      setOdometerReadingsByVehicle(data.odometerReadingsByVehicle);
+      setVehiclesLoaded(true);
     } catch {
       showToast("Nie udało się pobrać listy pojazdów.", "error");
     }
@@ -178,14 +173,9 @@ export function AppShell({
   }, [showToast, fetchVehicles, fetchVehicleExtras]);
 
   useEffect(() => {
-    fetchVehicles();
+    if (!initialData) fetchVehicles();
     fetchFuelPrices();
     syncOfflineEntries();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (initialVehicleId) fetchVehicleExtras(initialVehicleId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -540,6 +530,7 @@ export function AppShell({
         {!pushedVehicle && tab === "garage" && (
           <GarageScreen
             vehicles={vehicles}
+            loading={!vehiclesLoaded}
             entriesByVehicle={entriesByVehicle}
             onOpenVehicle={openVehicle}
             onAddVehicle={() => setSheet({ type: "vehicleForm", vehicle: null })}
