@@ -111,10 +111,11 @@ export function AppShell({
   );
 
   const fetchStats = useCallback(
-    async (year: number, vehicleId: string) => {
+    async (year: number, vehicleId: string, allVehicleIds: string) => {
       try {
         const params = new URLSearchParams({ year: String(year) });
         if (vehicleId !== "all") params.set("vehicleId", vehicleId);
+        else if (allVehicleIds) params.set("vehicleIds", allVehicleIds);
         const res = await fetch(`/api/stats?${params.toString()}`);
         setStats(await res.json());
       } catch {
@@ -181,9 +182,18 @@ export function AppShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const inactiveVehicleIds = new Set(
+    vehicles
+      .filter((v) => isVehicleInactive(v, entriesByVehicle[v.id], odometerReadingsByVehicle[v.id], now))
+      .map((v) => v.id)
+  );
+  const activeVehicles = vehicles.filter((v) => !inactiveVehicleIds.has(v.id));
+  const inUseVehicles = activeVehicles.length > 0 ? activeVehicles : vehicles;
+  const inUseVehicleIds = inUseVehicles.map((v) => v.id).join(",");
+
   useEffect(() => {
-    if (tab === "dashboard" || isDesktop) fetchStats(dashboardYear, dashboardVehicle);
-  }, [tab, isDesktop, dashboardYear, dashboardVehicle, fetchStats]);
+    if (tab === "dashboard" || isDesktop) fetchStats(dashboardYear, dashboardVehicle, inUseVehicleIds);
+  }, [tab, isDesktop, dashboardYear, dashboardVehicle, inUseVehicleIds, fetchStats]);
 
   useEffect(() => {
     setIsOffline(typeof navigator !== "undefined" && !navigator.onLine);
@@ -234,14 +244,6 @@ export function AppShell({
     fetchVehicleExtras(id);
   };
   const closeVehicle = () => setPushedVehicleId(null);
-
-  const inactiveVehicleIds = new Set(
-    vehicles
-      .filter((v) => isVehicleInactive(v, entriesByVehicle[v.id], odometerReadingsByVehicle[v.id], now))
-      .map((v) => v.id)
-  );
-  const activeVehicles = vehicles.filter((v) => !inactiveVehicleIds.has(v.id));
-  const quickActionVehicles = activeVehicles.length > 0 ? activeVehicles : vehicles;
 
   const openVehicleFromGarage = (vehicle: Vehicle) => {
     if (!inactiveVehicleIds.has(vehicle.id)) {
@@ -493,8 +495,8 @@ export function AppShell({
   };
 
   const openQuickAction = (purpose: "fuel" | "odometer") => {
-    if (quickActionVehicles.length === 1) {
-      selectVehicleForQuickAction(quickActionVehicles[0], purpose);
+    if (inUseVehicles.length === 1) {
+      selectVehicleForQuickAction(inUseVehicles[0], purpose);
     } else {
       setSheet({ type: "quickVehiclePicker", purpose });
     }
@@ -545,7 +547,7 @@ export function AppShell({
         }}
       >
         <DesktopDashboard
-          vehicles={vehicles}
+          vehicles={inUseVehicles}
           entriesByVehicle={entriesByVehicle}
           stats={stats}
           fuelPrices={fuelPrices}
@@ -582,7 +584,7 @@ export function AppShell({
         {!pushedVehicle && tab === "dashboard" && (
           <DashboardScreen
             stats={stats}
-            vehicles={vehicles}
+            vehicles={inUseVehicles}
             selectedVehicle={dashboardVehicle}
             selectedYear={dashboardYear}
             fuelPrices={fuelPrices}
@@ -676,8 +678,8 @@ export function AppShell({
         onClose={() => setSheet(null)}
       >
         {sheet && sheet.type === "quickVehiclePicker" && (
-          quickActionVehicles.length > 0 ? (
-            quickActionVehicles.map((v, i) => (
+          inUseVehicles.length > 0 ? (
+            inUseVehicles.map((v, i) => (
               <ActionSheetItem key={v.id} label={`${v.brand} ${v.model}`} onClick={() => handleQuickPickVehicle(v)} hasBorder={i > 0} />
             ))
           ) : (

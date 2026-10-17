@@ -5,15 +5,19 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
     const vehicleId = request.nextUrl.searchParams.get("vehicleId");
+    const vehicleIdsParam = request.nextUrl.searchParams.get("vehicleIds");
     const yearParam = request.nextUrl.searchParams.get("year");
     const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
 
     try {
         const db = await readDbAsync();
 
+        const scopeIds = vehicleIdsParam ? new Set(vehicleIdsParam.split(",")) : null;
         const vehicles = vehicleId
             ? db.vehicles.filter((v) => v.id === vehicleId)
-            : db.vehicles;
+            : scopeIds
+                ? db.vehicles.filter((v) => scopeIds.has(v.id))
+                : db.vehicles;
         const vehicleIds = new Set(vehicles.map((v) => v.id));
 
         const allEntries = db.fuelEntries
