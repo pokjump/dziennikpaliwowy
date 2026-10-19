@@ -2,7 +2,7 @@
 
 import { GlassCard } from "@/components/ios/GlassCard";
 import { LargeTitleHeader, GlassIconButton } from "@/components/ios/NavHeader";
-import { CarIcon, PlusIcon, EllipsisIcon, ChevronRightIcon } from "@/components/ios/icons";
+import { CarIcon, PlusIcon, EllipsisIcon, ChevronRightIcon, ParkingIcon } from "@/components/ios/icons";
 import { VehicleLogo } from "@/components/VehicleLogo";
 import { FUEL_BG, FUEL_FG, FUEL_LABEL } from "@/lib/fuel-colors";
 import type { FuelEntry, Vehicle } from "@/lib/types";
@@ -15,6 +15,7 @@ export function GarageScreen({
   onOpenVehicle,
   onAddVehicle,
   onOpenActions,
+  onOpenParking,
 }: {
   vehicles: Vehicle[];
   loading: boolean;
@@ -23,6 +24,7 @@ export function GarageScreen({
   onOpenVehicle: (vehicle: Vehicle) => void;
   onAddVehicle: () => void;
   onOpenActions: (vehicle: Vehicle) => void;
+  onOpenParking: () => void;
 }) {
   return (
     <div
@@ -32,9 +34,14 @@ export function GarageScreen({
       <LargeTitleHeader
         title="Garaż"
         action={
-          <GlassIconButton onClick={onAddVehicle}>
-            <PlusIcon />
-          </GlassIconButton>
+          <div className="flex gap-2.5">
+            <GlassIconButton onClick={onOpenParking}>
+              <ParkingIcon />
+            </GlassIconButton>
+            <GlassIconButton onClick={onAddVehicle}>
+              <PlusIcon />
+            </GlassIconButton>
+          </div>
         }
       />
 

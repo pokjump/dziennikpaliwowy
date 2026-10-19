@@ -180,6 +180,15 @@ export function PlusChartIcon({ color = "#FF9F0A", size = 11 }: { color?: string
   );
 }
 
+export function ParkingIcon({ color = "#FF9F0A", size = 18 }: { color?: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="3" width="18" height="18" rx="5" stroke={color} strokeWidth="2" />
+      <path d="M9.5 17V7h3.25a3 3 0 010 6H9.5" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function RefreshIcon({ color = "#FF9F0A", size = 20 }: { color?: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">

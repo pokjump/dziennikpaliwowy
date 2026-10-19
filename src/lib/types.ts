@@ -10,6 +10,8 @@ export interface Vehicle {
   secondaryTankCapacity: number | null;
   createdAt: string;
   unlockedAt: string | null;
+  plateNumber: string | null;
+  parkingEmail: string | null;
 }
 
 export interface FuelEntry {

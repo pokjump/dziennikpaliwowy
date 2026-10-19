@@ -42,7 +42,7 @@ export function InputRow({
   placeholder?: string;
   suffix?: string;
   type?: string;
-  inputMode?: "text" | "decimal" | "numeric";
+  inputMode?: "text" | "decimal" | "numeric" | "email";
   last?: boolean;
   width?: string;
 }) {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { insertVehicle, listVehicles } from "@/lib/db";
+import { parseParkingFields } from "@/lib/parking";
 import type { Vehicle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,11 @@ export async function POST(request: Request) {
             }
         }
 
+        const parking = parseParkingFields(body);
+        if ("error" in parking) {
+            return NextResponse.json({ error: parking.error }, { status: 400 });
+        }
+
         const vehicle: Vehicle = {
             id: crypto.randomUUID(),
             brand: brand.trim(),
@@ -65,6 +71,7 @@ export async function POST(request: Request) {
             secondaryTankCapacity: secondaryTankCap,
             createdAt: new Date().toISOString(),
             unlockedAt: null,
+            ...parking,
         };
 
         await insertVehicle(vehicle);

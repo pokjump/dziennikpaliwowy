@@ -30,6 +30,8 @@ interface VehicleRow {
     secondary_tank_capacity: number | null;
     created_at: string;
     unlocked_at: string | null;
+    plate_number: string | null;
+    parking_email: string | null;
 }
 
 interface FuelEntryRow {
@@ -79,6 +81,8 @@ function toVehicle(r: VehicleRow): Vehicle {
         secondaryTankCapacity: r.secondary_tank_capacity,
         createdAt: r.created_at,
         unlockedAt: r.unlocked_at,
+        plateNumber: r.plate_number,
+        parkingEmail: r.parking_email,
     };
 }
 
@@ -254,8 +258,9 @@ export async function insertVehicle(v: Vehicle): Promise<void> {
     await db
         .prepare(
             `INSERT INTO vehicles
-                 (id, brand, model, fuel_type, tank_capacity, secondary_fuel_type, secondary_tank_capacity, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+                 (id, brand, model, fuel_type, tank_capacity, secondary_fuel_type, secondary_tank_capacity, created_at,
+                  plate_number, parking_email)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
             v.id,
@@ -265,7 +270,9 @@ export async function insertVehicle(v: Vehicle): Promise<void> {
             v.tankCapacity,
             v.secondaryFuelType,
             v.secondaryTankCapacity,
-            v.createdAt
+            v.createdAt,
+            v.plateNumber,
+            v.parkingEmail
         )
         .run();
 }
@@ -276,7 +283,8 @@ export async function updateVehicle(v: Vehicle): Promise<void> {
         .prepare(
             `UPDATE vehicles SET
                  brand = ?, model = ?, fuel_type = ?, tank_capacity = ?,
-                 secondary_fuel_type = ?, secondary_tank_capacity = ?
+                 secondary_fuel_type = ?, secondary_tank_capacity = ?,
+                 plate_number = ?, parking_email = ?
              WHERE id = ?`
         )
         .bind(
@@ -286,6 +294,8 @@ export async function updateVehicle(v: Vehicle): Promise<void> {
             v.tankCapacity,
             v.secondaryFuelType,
             v.secondaryTankCapacity,
+            v.plateNumber,
+            v.parkingEmail,
             v.id
         )
         .run();

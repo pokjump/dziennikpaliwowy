@@ -5,6 +5,7 @@ import { Sheet, FormError } from "@/components/ios/Sheet";
 import { GroupedList, InputRow } from "@/components/ios/GroupedList";
 import { SegmentedControl } from "@/components/ios/SegmentedControl";
 import { parseNum } from "@/lib/format";
+import { normalizePlate } from "@/lib/parking";
 import type { FuelType, Vehicle } from "@/lib/types";
 
 export interface VehicleFormValues {
@@ -13,6 +14,8 @@ export interface VehicleFormValues {
   fuelType: FuelType;
   tankCapacity: number;
   secondaryTankCapacity: number | null;
+  plateNumber: string;
+  parkingEmail: string;
 }
 
 const FUEL_OPTIONS: { value: FuelType; label: string }[] = [
@@ -37,6 +40,8 @@ export function VehicleFormSheet({
   const [fuelType, setFuelType] = useState<FuelType>("benzyna");
   const [tank, setTank] = useState("");
   const [tank2, setTank2] = useState("");
+  const [plate, setPlate] = useState("");
+  const [parkingEmail, setParkingEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,6 +52,8 @@ export function VehicleFormSheet({
     setFuelType(vehicle?.fuelType || "benzyna");
     setTank(vehicle ? String(vehicle.tankCapacity) : "");
     setTank2(vehicle?.secondaryTankCapacity ? String(vehicle.secondaryTankCapacity) : "");
+    setPlate(vehicle?.plateNumber || "");
+    setParkingEmail(vehicle?.parkingEmail || "");
     setError(null);
   }, [open, vehicle]);
 
@@ -63,6 +70,8 @@ export function VehicleFormSheet({
       fuelType,
       tankCapacity: parseNum(tank),
       secondaryTankCapacity: isLpg ? parseNum(tank2) : null,
+      plateNumber: normalizePlate(plate),
+      parkingEmail: parkingEmail.trim(),
     });
   };
 
@@ -113,6 +122,28 @@ export function VehicleFormSheet({
             />
           )}
         </GroupedList>
+      </div>
+
+      <div className="px-1.5 pb-1.5 pt-4 text-[13px] uppercase tracking-[0.3px] text-white/60">Parking</div>
+      <GroupedList>
+        <InputRow
+          label="Rejestracja"
+          value={plate}
+          onChange={(v) => setPlate(v.toUpperCase())}
+          placeholder="np. WA 12345"
+        />
+        <InputRow
+          label="Email"
+          value={parkingEmail}
+          onChange={setParkingEmail}
+          placeholder="na potwierdzenie"
+          type="email"
+          inputMode="email"
+          last
+        />
+      </GroupedList>
+      <div className="px-1.5 pt-1.5 text-[12px] leading-[17px] text-white/50">
+        Opcjonalne — potrzebne do opłacania parkingu UBB z aplikacji.
       </div>
 
       <FormError message={error} />

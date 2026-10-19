@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { TabBar, type AppTab } from "@/components/ios/TabBar";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { DesktopDashboard } from "@/components/desktop/DesktopDashboard";
@@ -42,6 +43,7 @@ export function AppShell({
   initialVehicleId?: string | null;
   initialData?: GarageData | null;
 }) {
+  const router = useRouter();
   const isDesktop = useMediaQuery("(min-width: 900px)");
   const [tab, setTab] = useState<AppTab>(initialTab);
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialData?.vehicles ?? []);
@@ -579,6 +581,7 @@ export function AppShell({
             onOpenVehicle={openVehicleFromGarage}
             onAddVehicle={() => setSheet({ type: "vehicleForm", vehicle: null })}
             onOpenActions={(vehicle) => setSheet({ type: "vehicleActions", vehicle })}
+            onOpenParking={() => router.push("/parking")}
           />
         )}
         {!pushedVehicle && tab === "dashboard" && (

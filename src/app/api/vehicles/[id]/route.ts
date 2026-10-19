@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { deleteVehicle, getVehicle, updateVehicle } from "@/lib/db";
+import { parseParkingFields } from "@/lib/parking";
 
 export async function DELETE(
     _request: Request,
@@ -65,6 +66,15 @@ export async function PUT(
             if (!isNaN(tankCap) && tankCap > 0) {
                 vehicle.tankCapacity = tankCap;
             }
+        }
+
+        if ("plateNumber" in body || "parkingEmail" in body) {
+            const parking = parseParkingFields(body);
+            if ("error" in parking) {
+                return NextResponse.json({ error: parking.error }, { status: 400 });
+            }
+            vehicle.plateNumber = parking.plateNumber;
+            vehicle.parkingEmail = parking.parkingEmail;
         }
 
         await updateVehicle(vehicle);
