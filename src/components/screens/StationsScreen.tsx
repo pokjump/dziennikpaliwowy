@@ -38,35 +38,46 @@ export function StationsScreen() {
     setStatus("locating");
     setErrorMsg(null);
 
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        setOrigin({ lat: latitude, lon: longitude });
-        setStatus("loading");
-        try {
-          const res = await fetch(`/api/stations?lat=${latitude}&lon=${longitude}&radius=5000`);
-          const data = await res.json();
-          if (!res.ok) {
-            setStatus("error");
-            setErrorMsg(data.error || "Nie udało się pobrać stacji paliw.");
-            return;
-          }
-          setStations(data as FuelStation[]);
-          setStatus("ready");
-        } catch {
+    const onPosition = async (position: GeolocationPosition) => {
+      const { latitude, longitude } = position.coords;
+      setOrigin({ lat: latitude, lon: longitude });
+      setStatus("loading");
+      try {
+        const res = await fetch(`/api/stations?lat=${latitude}&lon=${longitude}&radius=5000`);
+        const data = await res.json();
+        if (!res.ok) {
           setStatus("error");
-          setErrorMsg("Błąd połączenia z serwerem.");
+          setErrorMsg(data.error || "Nie udało się pobrać stacji paliw.");
+          return;
         }
-      },
-      (error) => {
+        setStations(data as FuelStation[]);
+        setStatus("ready");
+      } catch {
         setStatus("error");
-        setErrorMsg(
-          error.code === error.PERMISSION_DENIED
-            ? "Odmówiono dostępu do lokalizacji. Włącz go w ustawieniach przeglądarki."
-            : "Nie udało się ustalić lokalizacji."
-        );
+        setErrorMsg("Błąd połączenia z serwerem.");
+      }
+    };
+
+    const onError = (error: GeolocationPositionError) => {
+      setStatus("error");
+      setErrorMsg(
+        error.code === error.PERMISSION_DENIED
+          ? "Odmówiono dostępu do lokalizacji. Włącz go w ustawieniach przeglądarki."
+          : "Nie udało się ustalić lokalizacji."
+      );
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onPosition,
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) return onError(error);
+        navigator.geolocation.getCurrentPosition(onPosition, onError, {
+          enableHighAccuracy: false,
+          timeout: 15000,
+          maximumAge: 5 * 60 * 1000,
+        });
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60 * 1000 }
     );
   };
 
