@@ -1,3 +1,7 @@
+import { usePresence, useRetained } from "@/lib/usePresence";
+
+const EXIT_MS = 200;
+
 export interface AlertState {
   title: string;
   message: string;
@@ -7,16 +11,21 @@ export interface AlertState {
   onConfirm: () => void;
 }
 
-export function AlertDialog({ alert, onCancel }: { alert: AlertState | null; onCancel: () => void }) {
-  if (!alert) return null;
+export function AlertDialog({ alert: current, onCancel }: { alert: AlertState | null; onCancel: () => void }) {
+  const { present, exiting } = usePresence(current !== null, EXIT_MS);
+  const alert = useRetained(current, current !== null);
+  if (!present || !alert) return null;
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45"
-      style={{ animation: "fadein 0.25s ease" }}
+      style={{
+        animation: exiting ? `fadeout ${EXIT_MS}ms ease forwards` : "fadein 0.25s ease",
+        pointerEvents: exiting ? "none" : undefined,
+      }}
     >
       <div
         className="w-[272px] overflow-hidden rounded-2xl bg-[rgba(44,44,46,0.92)] backdrop-blur-2xl backdrop-saturate-[1.8]"
-        style={{ animation: "popin 0.3s cubic-bezier(0.34,1.3,0.5,1)" }}
+        style={{ animation: "alertin var(--spring-snappy-ms) var(--spring-snappy)" }}
       >
         <div className="px-4 pb-4 pt-[19px] text-center">
           <div className="text-[16px] font-semibold">{alert.title}</div>

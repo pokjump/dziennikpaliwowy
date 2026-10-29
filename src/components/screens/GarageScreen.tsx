@@ -27,7 +27,7 @@ export function GarageScreen({
   return (
     <div
       className="absolute inset-0 overflow-y-auto pb-36"
-      style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)", animation: "screenin 0.35s cubic-bezier(0.32,0.72,0,1)" }}
+      style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)" }}
     >
       <LargeTitleHeader
         title="Garaż"
@@ -73,19 +73,19 @@ export function GarageScreen({
                     <div className="text-[17px] font-semibold tracking-[-0.43px]">
                       {v.brand} {v.model}
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5">
+                    <div className="mt-1 flex min-w-0 items-center gap-1.5">
                       <span
-                        className="rounded-full px-2 py-[2.5px] text-[11px] font-semibold"
+                        className="whitespace-nowrap rounded-full px-2 py-[2.5px] text-[11px] font-semibold"
                         style={{ background: FUEL_BG[v.fuelType], color: FUEL_FG[v.fuelType] }}
                       >
                         {FUEL_LABEL[v.fuelType]}
                       </span>
                       {v.fuelType === "lpg" && (
-                        <span className="rounded-full bg-[rgba(255,214,10,0.14)] px-2 py-[2.5px] text-[11px] font-semibold text-[#FFD60A]">
+                        <span className="whitespace-nowrap rounded-full bg-[rgba(255,214,10,0.14)] px-2 py-[2.5px] text-[11px] font-semibold text-[#FFD60A]">
                           + Benzyna
                         </span>
                       )}
-                      <span className="text-[13px] text-white/60">{tankLabel}</span>
+                      <span className="min-w-0 truncate text-[13px] text-white/60">{tankLabel}</span>
                     </div>
                   </div>
                   <div

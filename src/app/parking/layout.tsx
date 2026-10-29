@@ -6,7 +6,7 @@ export default function ParkingLayout({ children }: { children: ReactNode }) {
   return (
     <div
       className="absolute inset-0 overflow-y-auto pb-16"
-      style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)", animation: "screenin 0.35s cubic-bezier(0.32,0.72,0,1)" }}
+      style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)", animation: "pushin var(--spring-smooth-ms) var(--spring-smooth)" }}
     >
       <div className="px-4">
         <GlassIconButton href="/" size={36}>

@@ -5,6 +5,30 @@ html, body {
   color: #fff;
 }
 
+:root {
+  --spring-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring-snappy: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring-bouncy: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --spring-smooth-ms: 730ms;
+  --spring-snappy-ms: 485ms;
+  --spring-bouncy-ms: 690ms;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-smooth: linear(0, 0.0161, 0.0569, 0.1132, 0.1785, 0.2479, 0.318, 0.3865, 0.4518, 0.5129, 0.5694, 0.621, 0.6676, 0.7095, 0.7469, 0.78, 0.8093, 0.8351, 0.8576, 0.8773, 0.8945, 0.9094, 0.9223, 0.9335, 0.9431, 0.9514, 0.9585, 0.9646, 0.9699, 0.9744, 0.9782, 0.9815, 0.9843, 0.9867, 0.9887, 0.9904, 0.9919, 0.9931, 0.9942, 0.9951, 0.9959, 0.9965, 0.9971, 0.9975, 0.9979, 0.9982, 0.9985, 0.9987, 1);
+    --spring-snappy: linear(0, 0.0148, 0.0534, 0.1084, 0.1738, 0.2449, 0.3182, 0.3911, 0.4617, 0.5285, 0.5907, 0.6477, 0.6994, 0.7457, 0.7868, 0.8229, 0.8543, 0.8814, 0.9045, 0.9242, 0.9407, 0.9545, 0.9658, 0.9751, 0.9826, 0.9886, 0.9933, 0.9969, 0.9996, 1.0017, 1.0031, 1.0041, 1.0046, 1.0049, 1.005, 1.0049, 1.0047, 1.0045, 1.0041, 1.0038, 1.0034, 1.003, 1.0027, 1.0023, 1.002, 1.0018, 1.0015, 1.0013, 1);
+    --spring-bouncy: linear(0, 0.0209, 0.0757, 0.1535, 0.2453, 0.3441, 0.4439, 0.5407, 0.6313, 0.7136, 0.7865, 0.8494, 0.9024, 0.9459, 0.9805, 1.0071, 1.0267, 1.0402, 1.0487, 1.0531, 1.0543, 1.053, 1.0499, 1.0456, 1.0406, 1.0352, 1.0298, 1.0245, 1.0197, 1.0152, 1.0113, 1.0079, 1.0051, 1.0028, 1.0009, 0.9995, 0.9985, 0.9978, 0.9973, 0.9971, 0.9971, 0.9971, 0.9973, 0.9975, 0.9978, 0.9981, 0.9984, 0.9987, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
 * {
   -webkit-font-smoothing: antialiased;
 }
@@ -32,14 +56,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.5;
 }
 
-@keyframes vslide {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
 @keyframes sheetup {
   from { transform: translateY(105%); }
   to { transform: translateY(0); }
+}
+
+@keyframes sheetdown {
+  from { transform: translateY(0); }
+  to { transform: translateY(105%); }
 }
 
 @keyframes fadein {
@@ -47,15 +71,34 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   to { opacity: 1; }
 }
 
-@keyframes popin {
-  from { opacity: 0; transform: scale(1.08); }
+@keyframes fadeout {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes alertin {
+  from { opacity: 0; transform: scale(1.18); }
   to { opacity: 1; transform: scale(1); }
 }
 
+@keyframes toastout {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-16px) scale(0.92); }
+}
+
+@keyframes pushin {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes tabfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes toastin {
-  0% { opacity: 0; transform: translateY(-24px) scale(0.9); }
-  60% { transform: translateY(3px) scale(1.01); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(-24px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes screenin {

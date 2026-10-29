@@ -84,7 +84,7 @@ export function StationsScreen() {
   return (
     <div
       className="absolute inset-0 overflow-y-auto pb-36"
-      style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)", animation: "screenin 0.35s cubic-bezier(0.32,0.72,0,1)" }}
+      style={{ paddingTop: "calc(env(safe-area-inset-top) + 12px)" }}
     >
       <LargeTitleHeader title="Stacje paliw" />
 

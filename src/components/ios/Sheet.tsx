@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { usePresence, useRetained } from "@/lib/usePresence";
 
 const FLICK_VELOCITY = 0.8;
 const CLOSE_MS = 280;
+const EXIT_MS = 340;
 const EASE = "cubic-bezier(0.32,0.72,0,1)";
 
 export function Sheet({
@@ -27,6 +29,21 @@ export function Sheet({
   const [cardHeight, setCardHeight] = useState(1);
   const cardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(null);
+
+  const { present, exiting } = usePresence(open, EXIT_MS);
+  const shownTitle = useRetained(title, open);
+  const shownPrimaryLabel = useRetained(primaryLabel, open);
+  const shownChildren = useRetained(children, open);
+
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDragY(0);
+      setClosing(false);
+    }
+  }
+  const animateExit = exiting && !closing;
 
   const onGrabberDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (closing) return;
@@ -62,28 +79,29 @@ export function Sheet({
     }
     setClosing(true);
     setDragY(cardHeight);
-    setTimeout(() => {
-      setClosing(false);
-      setDragY(0);
-      onClose();
-    }, CLOSE_MS);
+    setTimeout(onClose, CLOSE_MS);
   };
 
-  if (!open) return null;
+  if (!present) return null;
   return (
     <>
       <div
-        onClick={onClose}
+        onClick={exiting ? undefined : onClose}
         className="fixed inset-0 z-40 bg-black/50"
         style={{
-          animation: "fadein 0.3s ease",
+          animation: animateExit ? `fadeout ${EXIT_MS}ms ease forwards` : "fadein 0.35s ease",
           opacity: 1 - Math.min(1, dragY / cardHeight),
           transition: dragging ? "none" : `opacity ${closing ? CLOSE_MS : 400}ms ${EASE}`,
         }}
       />
       <div
         className="fixed inset-0 z-50 flex flex-col justify-end"
-        style={{ animation: "sheetup 0.5s cubic-bezier(0.34,1.2,0.42,1)", pointerEvents: "none" }}
+        style={{
+          animation: animateExit
+            ? `sheetdown ${EXIT_MS}ms ${EASE} forwards`
+            : "sheetup var(--spring-smooth-ms) var(--spring-smooth)",
+          pointerEvents: "none",
+        }}
       >
         <div
           ref={cardRef}
@@ -91,6 +109,7 @@ export function Sheet({
           style={{
             transform: `translateY(${dragY}px)`,
             transition: dragging ? "none" : `transform ${closing ? CLOSE_MS : 400}ms ${EASE}`,
+            pointerEvents: exiting ? "none" : undefined,
           }}
         >
           <div
@@ -113,15 +132,15 @@ export function Sheet({
             <div onClick={onClose} className="min-w-[60px] cursor-pointer text-[16px] text-[#FF9F0A] active:opacity-60">
               Anuluj
             </div>
-            <div className="text-[16px] font-semibold">{title}</div>
+            <div className="text-[16px] font-semibold">{shownTitle}</div>
             <div
-              onClick={primaryLabel ? onPrimary : undefined}
+              onClick={shownPrimaryLabel ? onPrimary : undefined}
               className="min-w-[60px] cursor-pointer text-right text-[16px] font-bold text-[#FF9F0A] active:opacity-60"
             >
-              {primaryLabel || ""}
+              {shownPrimaryLabel || ""}
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto px-4 pb-12 pt-2.5">{children}</div>
+          <div className="flex-1 overflow-y-auto px-4 pb-12 pt-2.5">{shownChildren}</div>
         </div>
       </div>
     </>

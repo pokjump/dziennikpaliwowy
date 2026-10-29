@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { GarageTabIcon, DashboardTabIcon, StationsTabIcon } from "./icons";
 
 export type AppTab = "garage" | "dashboard" | "stations";
@@ -11,214 +11,165 @@ const TABS: { value: AppTab; label: string; Icon: (props: { color: string }) => 
   { value: "stations", label: "Stacje", Icon: StationsTabIcon },
 ];
 
-type Indicator = { left: number; width: number };
+const ACCENT = "#FF9F0A";
+const PAD = 4;
+
+const RIM_STYLE = {
+  padding: 1,
+  background:
+    "linear-gradient(135deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.12) 22%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.1) 78%, rgba(255,255,255,0.35) 100%)",
+  WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+  WebkitMaskComposite: "xor",
+  mask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+  maskComposite: "exclude",
+} as const;
 
 export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) => void }) {
-  const orange = "#FF9F0A";
-  const inactive = "#8E8E93";
+  const barRef = useRef<HTMLDivElement>(null);
+  const stretchRef = useRef<HTMLDivElement>(null);
+  const press = useRef<{ pointerId: number } | null>(null);
+  const [lens, setLens] = useState<{ x: number; slot: number } | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const index = TABS.findIndex((t) => t.value === tab);
+  const pressed = lens !== null;
+  const hoverIndex = lens ? Math.round(lens.x / lens.slot) : index;
 
-  const [indicator, setIndicator] = useState<Indicator | null>(null);
-  const [dragLeft, setDragLeft] = useState<number | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [dragTab, setDragTab] = useState<AppTab | null>(null);
-
-  const previewTab: AppTab = dragging && dragTab ? dragTab : tab;
-
-  const pressRef = useRef<{ startX: number; moved: boolean; pointerId: number } | null>(null);
-
-  const measure = useCallback(() => {
-    const container = containerRef.current;
-    const activeIndex = TABS.findIndex((t) => t.value === tab);
-    const el = tabRefs.current[activeIndex];
-    if (!container || !el) return;
-    const cRect = container.getBoundingClientRect();
-    const eRect = el.getBoundingClientRect();
-    setIndicator({ left: eRect.left - cRect.left, width: eRect.width });
-  }, [tab]);
-
-  useLayoutEffect(() => {
-    measure();
-  }, [measure]);
-
+  const prevIndex = useRef(index);
   useEffect(() => {
-    const onResize = () => measure();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [measure]);
+    const distance = Math.abs(index - prevIndex.current);
+    prevIndex.current = index;
+    if (distance === 0) return;
+    stretchRef.current?.animate(
+      [
+        { transform: "scale(1, 1)" },
+        { transform: `scale(${1 + 0.16 * distance}, ${1 - 0.06 * distance})`, offset: 0.35 },
+        { transform: "scale(1, 1)" },
+      ],
+      { duration: 460, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" }
+    );
+  }, [index]);
 
-  const nearestTab = useCallback((localCenterX: number): number => {
-    const container = containerRef.current;
-    if (!container) return TABS.findIndex((t) => t.value === tab);
-    const cLeft = container.getBoundingClientRect().left;
-    let best = 0;
-    let bestDist = Infinity;
-    tabRefs.current.forEach((el, i) => {
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const center = r.left - cLeft + r.width / 2;
-      const d = Math.abs(center - localCenterX);
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    });
-    return best;
-  }, [tab]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const container = containerRef.current;
-    if (!container) return;
-    container.setPointerCapture(e.pointerId);
-    pressRef.current = { startX: e.clientX, moved: false, pointerId: e.pointerId };
+  const lensAt = (clientX: number) => {
+    const rect = barRef.current!.getBoundingClientRect();
+    const slot = (rect.width - 2 * PAD) / TABS.length;
+    const x = clientX - rect.left - PAD - slot / 2;
+    return { x: Math.max(0, Math.min(slot * (TABS.length - 1), x)), slot };
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const press = pressRef.current;
-    const container = containerRef.current;
-    if (!press || !container || !indicator) return;
-    const dx = e.clientX - press.startX;
-    if (!press.moved && Math.abs(dx) > 4) {
-      press.moved = true;
-      setDragging(true);
-    }
-    if (!press.moved) return;
-
-    const cRect = container.getBoundingClientRect();
-    const localX = e.clientX - cRect.left;
-    const minLeft = 5;
-    const maxLeft = cRect.width - 5 - indicator.width;
-    const left = Math.max(minLeft, Math.min(maxLeft, localX - indicator.width / 2));
-    setDragLeft(left);
-    setDragTab(TABS[nearestTab(left + indicator.width / 2)].value);
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    barRef.current?.setPointerCapture(e.pointerId);
+    press.current = { pointerId: e.pointerId };
+    setLens(lensAt(e.clientX));
   };
 
-  const endPress = (e: React.PointerEvent<HTMLDivElement>) => {
-    const press = pressRef.current;
-    const container = containerRef.current;
-    pressRef.current = null;
-    if (container?.hasPointerCapture(e.pointerId)) container.releasePointerCapture(e.pointerId);
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (press.current?.pointerId !== e.pointerId) return;
+    setLens(lensAt(e.clientX));
+  };
 
-    if (!press || !container) {
-      setDragging(false);
-      setDragLeft(null);
-      setDragTab(null);
-      return;
-    }
-
-    const cLeft = container.getBoundingClientRect().left;
-    const localCenter = press.moved && dragLeft !== null && indicator ? dragLeft + indicator.width / 2 : e.clientX - cLeft;
-    const target = TABS[nearestTab(localCenter)].value;
-
-    setDragging(false);
-    setDragLeft(null);
-    setDragTab(null);
+  const onPointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (press.current?.pointerId !== e.pointerId) return;
+    press.current = null;
+    if (barRef.current?.hasPointerCapture(e.pointerId)) barRef.current.releasePointerCapture(e.pointerId);
+    const { x, slot } = lensAt(e.clientX);
+    setLens(null);
+    if (e.type !== "pointerup") return;
+    const target = TABS[Math.round(x / slot)].value;
     if (target !== tab) onChange(target);
   };
 
-  const rawId = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const gooId = `tabgoo-${rawId}`;
-
-  const blobBackground =
-    "linear-gradient(135deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.10) 42%, rgba(255,159,10,0.55) 100%)";
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>, value: AppTab) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onChange(value);
+    }
+  };
 
   return (
     <div
-      ref={containerRef}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={endPress}
-      onPointerCancel={endPress}
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+18px)] left-1/2 z-20 flex -translate-x-1/2 touch-none select-none gap-1 rounded-full border-[0.5px] border-white/[0.14] bg-[rgba(28,28,30,0.62)] p-[5px] shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-[1.8]"
-      style={{ WebkitTapHighlightColor: "transparent" }}
+      className="absolute left-1/2 z-20 -translate-x-1/2"
+      style={{ bottom: "max(14px, calc(env(safe-area-inset-bottom) - 12px))", width: "min(calc(100% - 40px), 440px)" }}
     >
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
-        <defs>
-          <filter id={gooId} x="-60%" y="-100%" width="220%" height="300%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blur" />
-            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -11" />
-          </filter>
-        </defs>
-      </svg>
-
       <div
-        className="pointer-events-none absolute top-[5px] bottom-[5px] left-0 right-0"
-        style={{ filter: `url(#${gooId})` }}
+        ref={barRef}
+        role="tablist"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        className="relative flex h-[62px] touch-none select-none rounded-full"
+        style={{
+          padding: PAD,
+          WebkitTapHighlightColor: "transparent",
+          background: "rgba(30,30,32,0.52)",
+          backdropFilter: "blur(14px) saturate(190%)",
+          WebkitBackdropFilter: "blur(14px) saturate(190%)",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.3)",
+        }}
       >
-        {indicator && (
-          <div
-            className="absolute top-0 bottom-0 rounded-full"
-            style={{
-              left: indicator.left,
-              width: indicator.width,
-              background: blobBackground,
-              transition: dragging ? "none" : "left 380ms cubic-bezier(0.34,1.56,0.64,1), width 380ms cubic-bezier(0.34,1.56,0.64,1)",
-            }}
-          />
-        )}
-        {dragging && dragLeft !== null && indicator && (
-          <div
-            className="absolute top-0 bottom-0 rounded-full"
-            style={{
-              left: dragLeft,
-              width: indicator.width,
-              background: blobBackground,
-              transform: "scale(1.05)",
-            }}
-          />
-        )}
-      </div>
-
-      {indicator && (
         <div
-          className="pointer-events-none absolute top-[5px] bottom-[5px] rounded-full border-[0.5px] border-white/[0.35]"
+          className="pointer-events-none absolute inset-0 rounded-full"
+          style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0) 55%)" }}
+        />
+        <div className="pointer-events-none absolute inset-0 rounded-full" style={RIM_STYLE} />
+
+        <div
+          className="pointer-events-none absolute"
           style={{
-            left: dragging && dragLeft !== null ? dragLeft : indicator.left,
-            width: indicator.width,
-            transform: dragging ? "scale(1.04)" : "scale(1)",
-            transition: dragging
-              ? "none"
-              : "left 380ms cubic-bezier(0.34,1.56,0.64,1), width 380ms cubic-bezier(0.34,1.56,0.64,1), transform 140ms ease",
-            boxShadow:
-              "inset 0 1px 0.5px rgba(255,255,255,0.55), inset 0 -1px 1px rgba(0,0,0,0.18), 0 4px 14px rgba(0,0,0,0.30), 0 0 18px rgba(255,159,10,0.16)",
+            top: PAD,
+            bottom: PAD,
+            left: PAD,
+            width: `calc((100% - ${2 * PAD}px) / ${TABS.length})`,
+            zIndex: pressed ? 2 : 0,
+            transform: lens ? `translateX(${lens.x}px)` : `translateX(${index * 100}%)`,
+            transition: pressed
+              ? "transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1)"
+              : "transform var(--spring-bouncy-ms) var(--spring-bouncy)",
           }}
         >
-          <div
-            className="absolute inset-x-1 top-0 h-1/2 rounded-full"
-            style={{
-              background: "linear-gradient(to bottom, rgba(255,255,255,0.45), rgba(255,255,255,0))",
-              opacity: 0.8,
-            }}
-          />
-        </div>
-      )}
-
-      {TABS.map(({ value, label, Icon }, i) => {
-        const active = previewTab === value;
-        return (
-          <div
-            key={value}
-            ref={(el) => {
-              tabRefs.current[i] = el;
-            }}
-            className="relative z-10 flex flex-col items-center gap-0.5 rounded-full px-6 py-2"
-            style={{
-              transition: "transform 140ms ease",
-              transform: active && dragging ? "scale(1.03)" : "scale(1)",
-            }}
-          >
-            <Icon color={active ? orange : inactive} />
-            <span
-              className="text-[10px] font-semibold"
-              style={{ color: active ? orange : inactive, transition: "color 200ms ease" }}
-            >
-              {label}
-            </span>
+          <div ref={stretchRef} className="h-full w-full">
+            <div
+              className="h-full w-full rounded-full"
+              style={{
+                transform: pressed ? "scale(1.14, 1.3)" : "scale(1)",
+                background: pressed ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.13)",
+                boxShadow: pressed
+                  ? "inset 0 0 0 0.5px rgba(255,255,255,0.55), inset 0 1.5px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(255,255,255,0.18), 0 6px 18px rgba(0,0,0,0.35)"
+                  : "inset 0 0.5px 0 rgba(255,255,255,0.18)",
+                backdropFilter: pressed ? "brightness(1.12) saturate(1.4)" : "none",
+                WebkitBackdropFilter: pressed ? "brightness(1.12) saturate(1.4)" : "none",
+                transition:
+                  "transform var(--spring-snappy-ms) var(--spring-snappy), background-color 200ms ease, box-shadow 200ms ease",
+              }}
+            />
           </div>
-        );
-      })}
+        </div>
+
+        {TABS.map(({ value, label, Icon }, i) => {
+          const active = i === hoverIndex;
+          const color = active ? ACCENT : "#FFFFFF";
+          return (
+            <div
+              key={value}
+              role="tab"
+              tabIndex={0}
+              aria-selected={i === index}
+              aria-label={label}
+              onKeyDown={(e) => onKeyDown(e, value)}
+              className="relative z-[1] flex flex-1 flex-col items-center justify-center gap-[1px] outline-none"
+              style={{
+                transform: pressed && active ? "scale(1.12)" : "scale(1)",
+                transition: "transform var(--spring-snappy-ms) var(--spring-snappy)",
+              }}
+            >
+              <Icon color={color} />
+              <span className="text-[10px] font-semibold leading-[12px] tracking-[0.1px]" style={{ color, transition: "color 150ms ease" }}>
+                {label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TabBar, type AppTab } from "@/components/ios/TabBar";
+import { NavStack } from "@/components/ios/NavStack";
+import { TabPanel } from "@/components/ios/TabPanel";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { DesktopDashboard } from "@/components/desktop/DesktopDashboard";
 import { Sheet, ActionSheetItem } from "@/components/ios/Sheet";
@@ -566,69 +568,96 @@ export function AppShell({
       }}
     >
       <div className="relative mx-auto h-full max-w-[560px]">
-        {!pushedVehicle && tab === "garage" && (
-          <GarageScreen
-            vehicles={vehicles}
-            loading={!vehiclesLoaded}
-            inactiveVehicleIds={inactiveVehicleIds}
-            summaries={summaries}
-            onOpenVehicle={openVehicleFromGarage}
-            onAddVehicle={() => setSheet({ type: "vehicleForm", vehicle: null })}
-            onOpenActions={(vehicle) => setSheet({ type: "vehicleActions", vehicle })}
-          />
-        )}
-        {!pushedVehicle && tab === "dashboard" && (
-          <DashboardScreen
-            stats={stats}
-            vehicles={inUseVehicles}
-            selectedVehicle={dashboardVehicle}
-            selectedYear={dashboardYear}
-            fuelPrices={fuelPrices}
-            onChangeVehicle={setDashboardVehicle}
-            onChangeYear={setDashboardYear}
-          />
-        )}
-        {!pushedVehicle && tab === "stations" && <StationsScreen />}
-        {pushedVehicle && (
-          <VehicleScreen
-            vehicle={pushedVehicle}
-            entries={pushedEntries}
-            reminders={remindersByVehicle[pushedVehicle.id] || []}
-            loading={!entriesByVehicle[pushedVehicle.id]}
-            latestOdometer={latestOdometer}
-            activeTab={vehicleTab}
-            isOffline={isOffline}
-            notifPermission={notifPermission}
-            onChangeTab={setVehicleTab}
-            onBack={closeVehicle}
-            onAdd={handleAddForActiveTab}
-            onOpenActions={() => setSheet({ type: "vehicleActions", vehicle: pushedVehicle })}
-            onEditEntry={(entry) => setSheet({ type: "fuelForm", entry })}
-            onToggleReminder={toggleReminder}
-            onDeleteReminder={confirmDeleteReminder}
-            onEnableNotifications={handleEnableNotifications}
-          />
-        )}
+        <NavStack
+          onPop={closeVehicle}
+          root={
+            <>
+              <TabPanel active={tab === "garage"}>
+                <GarageScreen
+                  vehicles={vehicles}
+                  loading={!vehiclesLoaded}
+                  inactiveVehicleIds={inactiveVehicleIds}
+                  summaries={summaries}
+                  onOpenVehicle={openVehicleFromGarage}
+                  onAddVehicle={() => setSheet({ type: "vehicleForm", vehicle: null })}
+                  onOpenActions={(vehicle) => setSheet({ type: "vehicleActions", vehicle })}
+                />
+              </TabPanel>
+              <TabPanel active={tab === "dashboard"}>
+                <DashboardScreen
+                  stats={stats}
+                  vehicles={inUseVehicles}
+                  selectedVehicle={dashboardVehicle}
+                  selectedYear={dashboardYear}
+                  fuelPrices={fuelPrices}
+                  onChangeVehicle={setDashboardVehicle}
+                  onChangeYear={setDashboardYear}
+                />
+              </TabPanel>
+              <TabPanel active={tab === "stations"}>
+                <StationsScreen />
+              </TabPanel>
+
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 z-[15]"
+                style={{
+                  height: "calc(env(safe-area-inset-top) + 10px)",
+                  background: "linear-gradient(to bottom, rgba(10,10,12,0.9), rgba(10,10,12,0))",
+                }}
+              />
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-[15] h-[120px]"
+                style={{
+                  background: "linear-gradient(to top, rgba(10,10,12,0.8) 0%, rgba(10,10,12,0.35) 55%, rgba(10,10,12,0) 100%)",
+                  backdropFilter: "blur(6px)",
+                  WebkitBackdropFilter: "blur(6px)",
+                  maskImage: "linear-gradient(to top, #000 35%, transparent)",
+                  WebkitMaskImage: "linear-gradient(to top, #000 35%, transparent)",
+                }}
+              />
+
+              <div
+                className="absolute right-4 z-30 flex flex-col items-center gap-3"
+                style={{ bottom: "calc(max(14px, calc(env(safe-area-inset-bottom) - 12px)) + 78px)" }}
+              >
+                <GlassIconButton onClick={() => openQuickAction("odometer")} size={46}>
+                  <RefreshIcon size={19} />
+                </GlassIconButton>
+                <div
+                  onClick={() => openQuickAction("fuel")}
+                  className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#FF9F0A] shadow-[0_10px_28px_rgba(255,159,10,0.45)] transition-transform active:scale-90"
+                >
+                  <PlusIcon color="#000" size={22} />
+                </div>
+              </div>
+
+              <TabBar tab={tab} onChange={setTab} />
+            </>
+          }
+          top={
+            pushedVehicle && (
+              <VehicleScreen
+                vehicle={pushedVehicle}
+                entries={pushedEntries}
+                reminders={remindersByVehicle[pushedVehicle.id] || []}
+                loading={!entriesByVehicle[pushedVehicle.id]}
+                latestOdometer={latestOdometer}
+                activeTab={vehicleTab}
+                isOffline={isOffline}
+                notifPermission={notifPermission}
+                onChangeTab={setVehicleTab}
+                onBack={closeVehicle}
+                onAdd={handleAddForActiveTab}
+                onOpenActions={() => setSheet({ type: "vehicleActions", vehicle: pushedVehicle })}
+                onEditEntry={(entry) => setSheet({ type: "fuelForm", entry })}
+                onToggleReminder={toggleReminder}
+                onDeleteReminder={confirmDeleteReminder}
+                onEnableNotifications={handleEnableNotifications}
+              />
+            )
+          }
+        />
       </div>
-
-      {!pushedVehicle && (
-        <div
-          className="fixed right-4 z-30 flex flex-col items-center gap-3"
-          style={{ bottom: "calc(env(safe-area-inset-bottom) + 100px)" }}
-        >
-          <GlassIconButton onClick={() => openQuickAction("odometer")} size={46}>
-            <RefreshIcon size={19} />
-          </GlassIconButton>
-          <div
-            onClick={() => openQuickAction("fuel")}
-            className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#FF9F0A] shadow-[0_10px_28px_rgba(255,159,10,0.45)] transition-transform active:scale-90"
-          >
-            <PlusIcon color="#000" size={22} />
-          </div>
-        </div>
-      )}
-
-      {!pushedVehicle && <TabBar tab={tab} onChange={setTab} />}
 
       <VehicleFormSheet
         open={sheet !== null && sheet.type === "vehicleForm"}

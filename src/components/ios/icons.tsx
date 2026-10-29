@@ -92,13 +92,10 @@ export function CloseIcon({ color = "rgba(255,255,255,0.7)", size = 8 }: { color
 
 export function GarageTabIcon({ color }: { color: string }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill={color}>
       <path
-        d="M4 13l1.6-4.4A2 2 0 017.5 7.3h9a2 2 0 011.9 1.3L20 13M4 13h16M4 13v4.2a1 1 0 001 1h1.2a1 1 0 001-1V16h9.6v1.2a1 1 0 001 1H19a1 1 0 001-1V13M6.8 15.5h.01M17.2 15.5h.01"
-        stroke={color}
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        fillRule="evenodd"
+        d="M3.4 12.1 5 7.6A2.4 2.4 0 0 1 7.3 6h9.4A2.4 2.4 0 0 1 19 7.6l1.6 4.5a2.1 2.1 0 0 1 .9 1.7v3.6a1 1 0 0 1-1 1h-.7v1.1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1.1H7.7v1.1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1.1h-.7a1 1 0 0 1-1-1v-3.6a2.1 2.1 0 0 1 .9-1.7ZM6.2 11.5h11.6l-1.05-3.05a1 1 0 0 0-.95-.65H8.2a1 1 0 0 0-.95.65L6.2 11.5Zm.3 2.4a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm11 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"
       />
     </svg>
   );
@@ -106,23 +103,29 @@ export function GarageTabIcon({ color }: { color: string }) {
 
 export function DashboardTabIcon({ color }: { color: string }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-      <path d="M5 20V12M12 20V4M19 20v-6" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill={color}>
+      <rect x="3.5" y="12" width="4.6" height="8.5" rx="1.3" />
+      <rect x="9.7" y="3.5" width="4.6" height="17" rx="1.3" />
+      <rect x="15.9" y="8" width="4.6" height="12.5" rx="1.3" />
     </svg>
   );
 }
 
 export function StationsTabIcon({ color }: { color: string }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
       <path
-        d="M12 21s7-7.58 7-12A7 7 0 0 0 5 9c0 4.42 7 12 7 12z"
+        fillRule="evenodd"
+        fill={color}
+        d="M6.3 3h6.4A2.3 2.3 0 0 1 15 5.3V19h.2a.9.9 0 0 1 0 1.8H3.8a.9.9 0 0 1 0-1.8H4V5.3A2.3 2.3 0 0 1 6.3 3Zm.9 2.4a.9.9 0 0 0-.9.9v3.2c0 .5.4.9.9.9h4.6a.9.9 0 0 0 .9-.9V6.3a.9.9 0 0 0-.9-.9H7.2Z"
+      />
+      <path
+        d="M15 9.2h1.2a1.4 1.4 0 0 1 1.4 1.4v5.1a1.35 1.35 0 0 0 2.7 0V8.4l-2.1-2.6"
         stroke={color}
         strokeWidth="1.7"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="12" cy="9" r="2.3" stroke={color} strokeWidth="1.7" />
     </svg>
   );
 }

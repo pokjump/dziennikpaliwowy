@@ -48,10 +48,7 @@ export function VehicleScreen({
   const isDual = vehicle.fuelType === "lpg";
 
   return (
-    <div
-      className="absolute inset-0 overflow-y-auto bg-[#0a0a0c] pb-10"
-      style={{ animation: "vslide 0.4s cubic-bezier(0.32,0.72,0,1)" }}
-    >
+    <div className="absolute inset-0 overflow-y-auto bg-[#0a0a0c] pb-10">
       <div
         className="flex items-center gap-3 px-4 pb-3"
         style={{ paddingTop: "calc(env(safe-area-inset-top) + 10px)" }}
