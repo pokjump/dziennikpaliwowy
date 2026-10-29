@@ -1,11 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { readGarageAsync } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+    const vehicleIds = request.nextUrl.searchParams.get("vehicleIds")?.split(",").filter(Boolean) ?? [];
+
     try {
-        return NextResponse.json(await readGarageAsync());
+        return NextResponse.json(await readGarageAsync(vehicleIds));
     } catch (error) {
         console.error("GET /api/garage error:", error);
         return NextResponse.json(

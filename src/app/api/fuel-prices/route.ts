@@ -11,6 +11,7 @@ interface FuelPrices {
 let cachedPrices: FuelPrices | null = null;
 let cacheTimestamp = 0;
 const CACHE_TTL = 3600_000;
+const CACHE_HEADERS = { "Cache-Control": "public, max-age=3600" };
 
 async function scrapeFuelPrices(): Promise<FuelPrices> {
     try {
@@ -19,6 +20,7 @@ async function scrapeFuelPrices(): Promise<FuelPrices> {
                 "User-Agent": "DzienniczekPaliwowy/1.0",
                 "Accept": "text/html",
             },
+            signal: AbortSignal.timeout(5000),
         });
 
         if (res.ok) {
@@ -63,13 +65,13 @@ export async function GET() {
         const now = Date.now();
 
         if (cachedPrices && (now - cacheTimestamp) < CACHE_TTL) {
-            return NextResponse.json(cachedPrices);
+            return NextResponse.json(cachedPrices, { headers: CACHE_HEADERS });
         }
 
         cachedPrices = await scrapeFuelPrices();
         cacheTimestamp = now;
 
-        return NextResponse.json(cachedPrices);
+        return NextResponse.json(cachedPrices, { headers: CACHE_HEADERS });
     } catch (error) {
         console.error("GET /api/fuel-prices error:", error);
         return NextResponse.json({

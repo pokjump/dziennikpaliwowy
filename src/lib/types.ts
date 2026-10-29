@@ -70,16 +70,15 @@ export interface FuelStation {
   distanceKm: number;
 }
 
-export interface Database {
-  vehicles: Vehicle[];
-  fuelEntries: FuelEntry[];
-  reminders: Reminder[];
-  odometerReadings: OdometerReading[];
+export interface VehicleSummary {
+  entryCount: number;
+  lastActivity: string | null;
+  latestOdometer: number;
 }
 
 export interface GarageData {
   vehicles: Vehicle[];
+  summaries: Record<string, VehicleSummary>;
   entriesByVehicle: Record<string, FuelEntry[]>;
   remindersByVehicle: Record<string, Reminder[]>;
-  odometerReadingsByVehicle: Record<string, OdometerReading[]>;
 }

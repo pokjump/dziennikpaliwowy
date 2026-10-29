@@ -5,26 +5,24 @@ import { LargeTitleHeader, GlassIconButton } from "@/components/ios/NavHeader";
 import { CarIcon, PlusIcon, EllipsisIcon, ChevronRightIcon, ParkingIcon } from "@/components/ios/icons";
 import { VehicleLogo } from "@/components/VehicleLogo";
 import { FUEL_BG, FUEL_FG, FUEL_LABEL } from "@/lib/fuel-colors";
-import type { FuelEntry, Vehicle } from "@/lib/types";
+import type { Vehicle, VehicleSummary } from "@/lib/types";
 
 export function GarageScreen({
   vehicles,
   loading,
   inactiveVehicleIds,
-  entriesByVehicle,
+  summaries,
   onOpenVehicle,
   onAddVehicle,
   onOpenActions,
-  onOpenParking,
 }: {
   vehicles: Vehicle[];
   loading: boolean;
   inactiveVehicleIds: Set<string>;
-  entriesByVehicle: Record<string, FuelEntry[]>;
+  summaries: Record<string, VehicleSummary>;
   onOpenVehicle: (vehicle: Vehicle) => void;
   onAddVehicle: () => void;
   onOpenActions: (vehicle: Vehicle) => void;
-  onOpenParking: () => void;
 }) {
   return (
     <div
@@ -35,7 +33,7 @@ export function GarageScreen({
         title="Garaż"
         action={
           <div className="flex gap-2.5">
-            <GlassIconButton onClick={onOpenParking}>
+            <GlassIconButton href="/parking">
               <ParkingIcon />
             </GlassIconButton>
             <GlassIconButton onClick={onAddVehicle}>
@@ -58,7 +56,7 @@ export function GarageScreen({
               v.fuelType === "lpg"
                 ? `${v.tankCapacity} l LPG · ${v.secondaryTankCapacity} l Pb`
                 : `${v.tankCapacity} l`;
-            const count = entriesByVehicle[v.id]?.length ?? 0;
+            const count = summaries[v.id]?.entryCount ?? 0;
             return (
               <GlassCard
                 key={v.id}

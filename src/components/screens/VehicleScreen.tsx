@@ -14,6 +14,7 @@ export function VehicleScreen({
   vehicle,
   entries,
   reminders,
+  loading,
   latestOdometer,
   activeTab,
   isOffline,
@@ -30,6 +31,7 @@ export function VehicleScreen({
   vehicle: Vehicle;
   entries: FuelEntry[];
   reminders: Reminder[];
+  loading: boolean;
   latestOdometer: number;
   activeTab: VehicleTab;
   isOffline: boolean;
@@ -100,8 +102,9 @@ export function VehicleScreen({
         />
       </div>
 
-      {activeTab === "fuel" && <FuelTab entries={entries} isDual={isDual} onEditEntry={onEditEntry} />}
-      {activeTab === "reminders" && (
+      {loading && <div className="mx-4 mt-2 h-[260px] animate-pulse rounded-[22px] bg-white/[0.06]" />}
+      {!loading && activeTab === "fuel" && <FuelTab entries={entries} isDual={isDual} onEditEntry={onEditEntry} />}
+      {!loading && activeTab === "reminders" && (
         <RemindersTab
           reminders={reminders}
           latestOdometer={latestOdometer}

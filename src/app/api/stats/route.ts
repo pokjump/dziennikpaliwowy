@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readDbAsync } from "@/lib/db";
+import { readFuelHistoryAsync } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -10,19 +10,10 @@ export async function GET(request: NextRequest) {
     const year = yearParam ? parseInt(yearParam, 10) : new Date().getFullYear();
 
     try {
-        const db = await readDbAsync();
-
-        const scopeIds = vehicleIdsParam ? new Set(vehicleIdsParam.split(",")) : null;
-        const vehicles = vehicleId
-            ? db.vehicles.filter((v) => v.id === vehicleId)
-            : scopeIds
-                ? db.vehicles.filter((v) => scopeIds.has(v.id))
-                : db.vehicles;
+        const scope = vehicleId ? [vehicleId] : vehicleIdsParam ? vehicleIdsParam.split(",") : null;
+        const { vehicles, fuelEntries } = await readFuelHistoryAsync(scope);
         const vehicleIds = new Set(vehicles.map((v) => v.id));
-
-        const allEntries = db.fuelEntries
-            .filter((e) => vehicleIds.has(e.vehicleId))
-            .sort((a, b) => a.odometer - b.odometer);
+        const allEntries = fuelEntries.filter((e) => vehicleIds.has(e.vehicleId));
 
         const yearEntries = allEntries.filter((e) => {
             const entryYear = new Date(e.date).getFullYear();

@@ -1,11 +1,11 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type {
-    Database,
     FuelEntry,
     GarageData,
     OdometerReading,
     Reminder,
     Vehicle,
+    VehicleSummary,
 } from "./types";
 
 export async function getD1(): Promise<D1Database> {
@@ -128,43 +128,97 @@ function toOdometerReading(r: OdometerReadingRow): OdometerReading {
     };
 }
 
-export async function readDbAsync(): Promise<Database> {
-    const db = await getD1();
+const rows = <T>(result: D1Result): T[] => result.results as unknown as T[];
 
-    const [vehicles, fuelEntries, reminders, odometerReadings] = await db.batch([
-        db.prepare("SELECT * FROM vehicles ORDER BY created_at"),
-        db.prepare("SELECT * FROM fuel_entries ORDER BY odometer"),
-        db.prepare("SELECT * FROM reminders ORDER BY due_date"),
-        db.prepare("SELECT * FROM odometer_readings ORDER BY odometer"),
-    ]);
+const IN_VEHICLE_IDS = "vehicle_id IN (SELECT value FROM json_each(?))";
 
-    const rows = <T>(result: D1Result): T[] => result.results as unknown as T[];
-
-    return {
-        vehicles: rows<VehicleRow>(vehicles).map(toVehicle),
-        fuelEntries: rows<FuelEntryRow>(fuelEntries).map(toFuelEntry),
-        reminders: rows<ReminderRow>(reminders).map(toReminder),
-        odometerReadings: rows<OdometerReadingRow>(odometerReadings).map(toOdometerReading),
-    };
+interface ActivityRow {
+    vehicle_id: string;
+    entry_count?: number;
+    max_odometer: number | null;
+    last_date: string | null;
 }
 
 function groupByVehicle<T extends { vehicleId: string }>(
-    vehicles: Vehicle[],
+    vehicleIds: string[],
     items: T[]
 ): Record<string, T[]> {
-    const groups: Record<string, T[]> = Object.fromEntries(vehicles.map((v) => [v.id, []]));
+    const groups: Record<string, T[]> = Object.fromEntries(vehicleIds.map((id) => [id, []]));
     for (const item of items) groups[item.vehicleId]?.push(item);
     return groups;
 }
 
-export async function readGarageAsync(): Promise<GarageData> {
-    const { vehicles, fuelEntries, reminders, odometerReadings } = await readDbAsync();
+const laterDate = (a: string | null, b: string | null) => (!a || (b && b > a) ? b : a);
+
+export async function readGarageAsync(detailVehicleIds: string[] = []): Promise<GarageData> {
+    const db = await getD1();
+    const ids = JSON.stringify(detailVehicleIds);
+
+    const [vehicleRows, entryStats, readingStats, entries, reminders] = await db.batch([
+        db.prepare("SELECT * FROM vehicles ORDER BY created_at"),
+        db.prepare(
+            `SELECT vehicle_id, COUNT(*) AS entry_count, MAX(odometer) AS max_odometer, MAX(date) AS last_date
+             FROM fuel_entries GROUP BY vehicle_id`
+        ),
+        db.prepare(
+            `SELECT vehicle_id, MAX(odometer) AS max_odometer, MAX(date) AS last_date
+             FROM odometer_readings GROUP BY vehicle_id`
+        ),
+        ...(detailVehicleIds.length > 0
+            ? [
+                  db.prepare(`SELECT * FROM fuel_entries WHERE ${IN_VEHICLE_IDS} ORDER BY odometer DESC`).bind(ids),
+                  db.prepare(`SELECT * FROM reminders WHERE ${IN_VEHICLE_IDS} ORDER BY due_date`).bind(ids),
+              ]
+            : []),
+    ]);
+
+    const vehicles = rows<VehicleRow>(vehicleRows).map(toVehicle);
+    const summaries: Record<string, VehicleSummary> = Object.fromEntries(
+        vehicles.map((v) => [v.id, { entryCount: 0, lastActivity: null, latestOdometer: 0 }])
+    );
+    for (const r of [...rows<ActivityRow>(entryStats), ...rows<ActivityRow>(readingStats)]) {
+        const summary = summaries[r.vehicle_id];
+        if (!summary) continue;
+        summary.entryCount += r.entry_count ?? 0;
+        summary.latestOdometer = Math.max(summary.latestOdometer, r.max_odometer ?? 0);
+        summary.lastActivity = laterDate(summary.lastActivity, r.last_date);
+    }
 
     return {
         vehicles,
-        entriesByVehicle: groupByVehicle(vehicles, [...fuelEntries].reverse()),
-        remindersByVehicle: groupByVehicle(vehicles, reminders),
-        odometerReadingsByVehicle: groupByVehicle(vehicles, [...odometerReadings].reverse()),
+        summaries,
+        entriesByVehicle: groupByVehicle(
+            detailVehicleIds,
+            entries ? rows<FuelEntryRow>(entries).map(toFuelEntry) : []
+        ),
+        remindersByVehicle: groupByVehicle(
+            detailVehicleIds,
+            reminders ? rows<ReminderRow>(reminders).map(toReminder) : []
+        ),
+    };
+}
+
+export async function readFuelHistoryAsync(
+    vehicleIds: string[] | null
+): Promise<{ vehicles: Vehicle[]; fuelEntries: FuelEntry[] }> {
+    const db = await getD1();
+    const ids = JSON.stringify(vehicleIds);
+
+    const [vehicles, fuelEntries] = await db.batch(
+        vehicleIds
+            ? [
+                  db.prepare("SELECT * FROM vehicles WHERE id IN (SELECT value FROM json_each(?)) ORDER BY created_at").bind(ids),
+                  db.prepare(`SELECT * FROM fuel_entries WHERE ${IN_VEHICLE_IDS} ORDER BY odometer`).bind(ids),
+              ]
+            : [
+                  db.prepare("SELECT * FROM vehicles ORDER BY created_at"),
+                  db.prepare("SELECT * FROM fuel_entries ORDER BY odometer"),
+              ]
+    );
+
+    return {
+        vehicles: rows<VehicleRow>(vehicles).map(toVehicle),
+        fuelEntries: rows<FuelEntryRow>(fuelEntries).map(toFuelEntry),
     };
 }
 

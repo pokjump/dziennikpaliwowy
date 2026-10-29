@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { TabBar, type AppTab } from "@/components/ios/TabBar";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { DesktopDashboard } from "@/components/desktop/DesktopDashboard";
@@ -22,7 +21,7 @@ import { getOfflineEntries, saveOfflineEntry, clearOfflineEntry } from "@/lib/id
 import { requestNotificationPermission, showReminderNotification } from "@/lib/sw-register";
 import { exportEntriesToCsv, exportEntriesToExcel } from "@/lib/export";
 import { isVehicleInactive } from "@/lib/activity";
-import type { FuelEntry, FuelPrices, GarageData, OdometerReading, Reminder, Vehicle } from "@/lib/types";
+import type { FuelEntry, FuelPrices, GarageData, Reminder, Vehicle, VehicleSummary } from "@/lib/types";
 
 type SheetState =
   | { type: "vehicleForm"; vehicle: Vehicle | null }
@@ -43,16 +42,13 @@ export function AppShell({
   initialVehicleId?: string | null;
   initialData?: GarageData | null;
 }) {
-  const router = useRouter();
   const isDesktop = useMediaQuery("(min-width: 900px)");
   const [tab, setTab] = useState<AppTab>(initialTab);
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialData?.vehicles ?? []);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(initialData !== null);
+  const [summaries, setSummaries] = useState<Record<string, VehicleSummary>>(initialData?.summaries ?? {});
   const [entriesByVehicle, setEntriesByVehicle] = useState<Record<string, FuelEntry[]>>(initialData?.entriesByVehicle ?? {});
   const [remindersByVehicle, setRemindersByVehicle] = useState<Record<string, Reminder[]>>(initialData?.remindersByVehicle ?? {});
-  const [odometerReadingsByVehicle, setOdometerReadingsByVehicle] = useState<Record<string, OdometerReading[]>>(
-    initialData?.odometerReadingsByVehicle ?? {}
-  );
   const [fuelPrices, setFuelPrices] = useState<FuelPrices | null>(null);
 
   const [pushedVehicleId, setPushedVehicleId] = useState<string | null>(initialVehicleId);
@@ -78,38 +74,37 @@ export function AppShell({
     toastTimeoutRef.current = setTimeout(() => setToast(null), 2600);
   }, []);
 
+  const fetchGarage = useCallback(async (detailVehicleIds: string[] = []): Promise<GarageData> => {
+    const query = detailVehicleIds.length > 0 ? `?vehicleIds=${encodeURIComponent(detailVehicleIds.join(","))}` : "";
+    const res = await fetch(`/api/garage${query}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: GarageData = await res.json();
+    setVehicles(data.vehicles);
+    setSummaries(data.summaries);
+    setEntriesByVehicle((prev) => ({ ...prev, ...data.entriesByVehicle }));
+    setRemindersByVehicle((prev) => ({ ...prev, ...data.remindersByVehicle }));
+    setVehiclesLoaded(true);
+    return data;
+  }, []);
+
   const fetchVehicles = useCallback(async () => {
     try {
-      const res = await fetch("/api/garage");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: GarageData = await res.json();
-      setVehicles(data.vehicles);
-      setEntriesByVehicle(data.entriesByVehicle);
-      setRemindersByVehicle(data.remindersByVehicle);
-      setOdometerReadingsByVehicle(data.odometerReadingsByVehicle);
-      setVehiclesLoaded(true);
+      await fetchGarage();
     } catch {
       showToast("Nie udało się pobrać listy pojazdów.", "error");
     }
-  }, [showToast]);
+  }, [fetchGarage, showToast]);
 
   const fetchVehicleExtras = useCallback(
-    async (vehicleId: string) => {
+    async (vehicleId: string): Promise<GarageData | null> => {
       try {
-        const [entriesRes, remindersRes, readingsRes] = await Promise.all([
-          fetch(`/api/fuel-entries?vehicleId=${vehicleId}`),
-          fetch(`/api/reminders?vehicleId=${vehicleId}`),
-          fetch(`/api/odometer-readings?vehicleId=${vehicleId}`),
-        ]);
-        const [entries, reminders, readings] = await Promise.all([entriesRes.json(), remindersRes.json(), readingsRes.json()]);
-        setEntriesByVehicle((prev) => ({ ...prev, [vehicleId]: entries }));
-        setRemindersByVehicle((prev) => ({ ...prev, [vehicleId]: reminders }));
-        setOdometerReadingsByVehicle((prev) => ({ ...prev, [vehicleId]: readings }));
+        return await fetchGarage([vehicleId]);
       } catch {
         showToast("Nie udało się pobrać danych pojazdu.", "error");
+        return null;
       }
     },
-    [showToast]
+    [fetchGarage, showToast]
   );
 
   const fetchStats = useCallback(
@@ -178,16 +173,17 @@ export function AppShell({
   }, [showToast, fetchVehicles, fetchVehicleExtras]);
 
   useEffect(() => {
-    if (!initialData) fetchVehicles();
+    if (!initialData) {
+      if (initialVehicleId) fetchVehicleExtras(initialVehicleId);
+      else fetchVehicles();
+    }
     fetchFuelPrices();
     syncOfflineEntries();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const inactiveVehicleIds = new Set(
-    vehicles
-      .filter((v) => isVehicleInactive(v, entriesByVehicle[v.id], odometerReadingsByVehicle[v.id], now))
-      .map((v) => v.id)
+    vehicles.filter((v) => isVehicleInactive(v, summaries[v.id]?.lastActivity ?? null, now)).map((v) => v.id)
   );
   const activeVehicles = vehicles.filter((v) => !inactiveVehicleIds.has(v.id));
   const inUseVehicles = activeVehicles.length > 0 ? activeVehicles : vehicles;
@@ -196,6 +192,11 @@ export function AppShell({
   useEffect(() => {
     if (tab === "dashboard" || isDesktop) fetchStats(dashboardYear, dashboardVehicle, inUseVehicleIds);
   }, [tab, isDesktop, dashboardYear, dashboardVehicle, inUseVehicleIds, fetchStats]);
+
+  useEffect(() => {
+    if (!isDesktop || !inUseVehicleIds) return;
+    fetchGarage(inUseVehicleIds.split(",")).catch(() => showToast("Nie udało się pobrać tankowań.", "error"));
+  }, [isDesktop, inUseVehicleIds, fetchGarage, showToast]);
 
   useEffect(() => {
     setIsOffline(typeof navigator !== "undefined" && !navigator.onLine);
@@ -356,7 +357,6 @@ export function AppShell({
       }
 
       fetchVehicleExtras(pushedVehicleId);
-      fetchVehicles();
     } catch {
       if (!editing && typeof navigator !== "undefined" && !navigator.onLine) {
         try {
@@ -387,7 +387,7 @@ export function AppShell({
           }
           showToast("Wpis usunięty.");
           if (pushedVehicleId) fetchVehicleExtras(pushedVehicleId);
-          fetchVehicles();
+          else fetchVehicles();
         } catch {
           showToast("Błąd połączenia z serwerem.", "error");
         } finally {
@@ -451,14 +451,7 @@ export function AppShell({
     });
   };
 
-  const getLatestOdometer = useCallback(
-    (vehicleId: string) => {
-      const entries = entriesByVehicle[vehicleId] || [];
-      const readings = odometerReadingsByVehicle[vehicleId] || [];
-      return Math.max(0, ...entries.map((e) => e.odometer), ...readings.map((r) => r.odometer));
-    },
-    [entriesByVehicle, odometerReadingsByVehicle]
-  );
+  const getLatestOdometer = (vehicleId: string) => summaries[vehicleId]?.latestOdometer ?? 0;
 
   const handleSubmitOdometerForm = async (values: OdometerFormValues) => {
     if (!sheet || sheet.type !== "odometerForm") return;
@@ -505,7 +498,8 @@ export function AppShell({
   };
 
   const handleExport = async (vehicle: Vehicle, format: "csv" | "excel") => {
-    const entries = entriesByVehicle[vehicle.id] || [];
+    const entries =
+      entriesByVehicle[vehicle.id] ?? (await fetchVehicleExtras(vehicle.id))?.entriesByVehicle[vehicle.id] ?? [];
     if (entries.length === 0) {
       showToast("Brak wpisów do eksportu.", "error");
       return;
@@ -577,11 +571,10 @@ export function AppShell({
             vehicles={vehicles}
             loading={!vehiclesLoaded}
             inactiveVehicleIds={inactiveVehicleIds}
-            entriesByVehicle={entriesByVehicle}
+            summaries={summaries}
             onOpenVehicle={openVehicleFromGarage}
             onAddVehicle={() => setSheet({ type: "vehicleForm", vehicle: null })}
             onOpenActions={(vehicle) => setSheet({ type: "vehicleActions", vehicle })}
-            onOpenParking={() => router.push("/parking")}
           />
         )}
         {!pushedVehicle && tab === "dashboard" && (
@@ -601,6 +594,7 @@ export function AppShell({
             vehicle={pushedVehicle}
             entries={pushedEntries}
             reminders={remindersByVehicle[pushedVehicle.id] || []}
+            loading={!entriesByVehicle[pushedVehicle.id]}
             latestOdometer={latestOdometer}
             activeTab={vehicleTab}
             isOffline={isOffline}

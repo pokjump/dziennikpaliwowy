@@ -1,20 +1,30 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+
+const GLASS_BUTTON_CLASS =
+  "flex cursor-pointer items-center justify-center rounded-full border-[0.5px] border-white/[0.12] bg-[rgba(120,120,128,0.24)] backdrop-blur-lg backdrop-saturate-[1.8] transition-transform active:scale-90";
 
 export function GlassIconButton({
   onClick,
+  href,
   children,
   size = 40,
 }: {
-  onClick: () => void;
+  onClick?: () => void;
+  href?: string;
   children: ReactNode;
   size?: number;
 }) {
+  const style = { width: size, height: size };
+  if (href) {
+    return (
+      <Link href={href} className={GLASS_BUTTON_CLASS} style={style}>
+        {children}
+      </Link>
+    );
+  }
   return (
-    <div
-      onClick={onClick}
-      className="flex cursor-pointer items-center justify-center rounded-full border-[0.5px] border-white/[0.12] bg-[rgba(120,120,128,0.24)] backdrop-blur-lg backdrop-saturate-[1.8] transition-transform active:scale-90"
-      style={{ width: size, height: size }}
-    >
+    <div onClick={onClick} className={GLASS_BUTTON_CLASS} style={style}>
       {children}
     </div>
   );
