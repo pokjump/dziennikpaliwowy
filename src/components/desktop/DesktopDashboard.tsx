@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { GlassCard } from "@/components/ios/GlassCard";
 import { VehicleLogo } from "@/components/VehicleLogo";
 import { InteractiveChart, type ChartPoint } from "@/components/desktop/charts/InteractiveChart";
 import { DonutChart } from "@/components/desktop/charts/DonutChart";
 import { EntriesTable } from "@/components/desktop/EntriesTable";
+import { MonthOverview, defaultMonth } from "@/components/dashboard/MonthOverview";
 import { FUEL_FG, FUEL_LABEL } from "@/lib/fuel-colors";
 import { fmtDecimal, fmtN } from "@/lib/format";
 import type { FuelEntry, FuelPrices, FuelType, Vehicle } from "@/lib/types";
@@ -31,6 +32,7 @@ export function DesktopDashboard({
   onChangeYear: (year: number) => void;
 }) {
   const years = stats?.availableYears?.length ? stats.availableYears : [selectedYear];
+  const [pickedMonth, setPickedMonth] = useState<number | null>(null);
 
   const scopedEntries = useMemo(() => {
     const ids = selectedVehicle === "all" ? vehicles.map((v) => v.id) : [selectedVehicle];
@@ -167,14 +169,14 @@ export function DesktopDashboard({
                 <GlassCard className="p-5">
                   <div className="text-[13px] text-white/60">Łączny koszt</div>
                   <div className="mt-1.5 text-[30px] font-bold tabular-nums text-[#FF9F0A]">
-                    {stats.totalCost.toFixed(0)}
+                    {fmtN(Math.round(stats.totalCost))}
                     <span className="text-[16px] font-medium text-white/50"> zł</span>
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
                   <div className="text-[13px] text-white/60">Łącznie litrów</div>
                   <div className="mt-1.5 text-[30px] font-bold tabular-nums">
-                    {stats.totalLiters.toFixed(0)}
+                    {fmtN(Math.round(stats.totalLiters))}
                     <span className="text-[16px] font-medium text-white/50"> l</span>
                   </div>
                 </GlassCard>
@@ -193,6 +195,17 @@ export function DesktopDashboard({
                   </div>
                 </GlassCard>
               </div>
+
+              <GlassCard className="mb-5 p-5">
+                <div className="mb-3 text-[15px] font-semibold">Podsumowanie miesiąca</div>
+                <MonthOverview
+                  stats={stats}
+                  month={pickedMonth ?? defaultMonth(stats)}
+                  onChangeMonth={setPickedMonth}
+                  showVehicles={selectedVehicle === "all" && stats.vehicleStats.length > 1}
+                  wide
+                />
+              </GlassCard>
 
               <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <GlassCard className="p-5">

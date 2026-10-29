@@ -30,80 +30,64 @@ export async function GET(request: NextRequest) {
             ? yearEntries.reduce((sum, e) => sum + e.pricePerLiter, 0) / yearEntries.length
             : null;
 
-        const monthlyDistance: Record<string, number> = {};
-
+        const distanceByVehicleMonth: Record<string, Record<string, number>> = {};
         for (const vId of vehicleIds) {
-            const vEntries = allEntries
-                .filter((e) => e.vehicleId === vId)
-                .sort((a, b) => a.odometer - b.odometer);
-
+            const monthly: Record<string, number> = (distanceByVehicleMonth[vId] = {});
+            const vEntries = allEntries.filter((e) => e.vehicleId === vId);
             for (let i = 1; i < vEntries.length; i++) {
-                const prev = vEntries[i - 1];
-                const curr = vEntries[i];
-                const dist = curr.odometer - prev.odometer;
+                const dist = vEntries[i].odometer - vEntries[i - 1].odometer;
                 if (dist <= 0) continue;
-
-                const entryDate = new Date(curr.date);
-                const entryYear = entryDate.getFullYear();
-                if (entryYear !== year) continue;
-
-                const monthKey = `${entryYear}-${String(entryDate.getMonth() + 1).padStart(2, "0")}`;
-                monthlyDistance[monthKey] = (monthlyDistance[monthKey] || 0) + dist;
+                const monthKey = vEntries[i].date.slice(0, 7);
+                monthly[monthKey] = (monthly[monthKey] || 0) + dist;
             }
         }
 
-        const totalDistance = Object.values(monthlyDistance).reduce((sum, d) => sum + d, 0);
+        const round2 = (n: number) => Math.round(n * 100) / 100;
+        const average = (values: number[]) =>
+            values.length > 0 ? values.reduce((sum, v) => sum + v, 0) / values.length : null;
+        const monthKeyOf = (y: number, m: number) => `${y}-${String(m + 1).padStart(2, "0")}`;
 
-        const months: { month: string; cost: number; consumption: number | null; distance: number }[] = [];
+        const summarizeMonth = (y: number, m: number) => {
+            const monthKey = monthKeyOf(y, m);
+            const monthEntries = allEntries.filter((e) => e.date.startsWith(monthKey));
+            const consumption = average(monthEntries.filter((e) => e.consumption !== null).map((e) => e.consumption!));
+            const pricePerLiter = average(monthEntries.map((e) => e.pricePerLiter));
+            return {
+                month: new Date(y, m, 1).toLocaleDateString("pl-PL", { month: "short" }),
+                cost: round2(monthEntries.reduce((sum, e) => sum + e.totalCost, 0)),
+                liters: round2(monthEntries.reduce((sum, e) => sum + e.liters, 0)),
+                entries: monthEntries.length,
+                consumption: consumption !== null ? round2(consumption) : null,
+                avgPricePerLiter: pricePerLiter !== null ? round2(pricePerLiter) : null,
+                distance: Math.round([...vehicleIds].reduce((sum, id) => sum + (distanceByVehicleMonth[id][monthKey] || 0), 0)),
+            };
+        };
 
-        for (let m = 0; m < 12; m++) {
-            const d = new Date(year, m, 1);
-            const monthKey = `${year}-${String(m + 1).padStart(2, "0")}`;
-            const monthLabel = d.toLocaleDateString("pl-PL", { month: "short" });
-
-            const monthEntries = yearEntries.filter((e) => e.date.startsWith(monthKey));
-            const monthCost = monthEntries.reduce((sum, e) => sum + e.totalCost, 0);
-            const monthConsumptionEntries = monthEntries.filter((e) => e.consumption !== null);
-            const monthConsumption = monthConsumptionEntries.length > 0
-                ? monthConsumptionEntries.reduce((sum, e) => sum + e.consumption!, 0) / monthConsumptionEntries.length
-                : null;
-            const distance = monthlyDistance[monthKey] || 0;
-
-            months.push({
-                month: monthLabel,
-                cost: Math.round(monthCost * 100) / 100,
-                consumption: monthConsumption !== null ? Math.round(monthConsumption * 100) / 100 : null,
-                distance: Math.round(distance),
-            });
-        }
+        const months = Array.from({ length: 12 }, (_, m) => summarizeMonth(year, m));
+        const previousDecember = summarizeMonth(year - 1, 11);
+        const totalDistance = months.reduce((sum, m) => sum + m.distance, 0);
 
         const vehicleStats = vehicles.map((v) => {
             const vYearEntries = yearEntries.filter((e) => e.vehicleId === v.id);
-            const vConsumption = vYearEntries.filter((e) => e.consumption !== null);
-
-            const vAllEntries = allEntries
-                .filter((e) => e.vehicleId === v.id)
-                .sort((a, b) => a.odometer - b.odometer);
-            let vDistance = 0;
-            for (let i = 1; i < vAllEntries.length; i++) {
-                const prev = vAllEntries[i - 1];
-                const curr = vAllEntries[i];
-                const entryYear = new Date(curr.date).getFullYear();
-                if (entryYear === year) {
-                    const dist = curr.odometer - prev.odometer;
-                    if (dist > 0) vDistance += dist;
-                }
-            }
+            const vConsumption = average(vYearEntries.filter((e) => e.consumption !== null).map((e) => e.consumption!));
+            const monthly = Array.from({ length: 12 }, (_, m) => {
+                const monthKey = monthKeyOf(year, m);
+                const monthEntries = vYearEntries.filter((e) => e.date.startsWith(monthKey));
+                return {
+                    cost: round2(monthEntries.reduce((sum, e) => sum + e.totalCost, 0)),
+                    distance: Math.round(distanceByVehicleMonth[v.id][monthKey] || 0),
+                    entries: monthEntries.length,
+                };
+            });
 
             return {
                 id: v.id,
                 name: `${v.brand} ${v.model}`,
-                totalCost: Math.round(vYearEntries.reduce((sum, e) => sum + e.totalCost, 0) * 100) / 100,
-                totalDistance: Math.round(vDistance),
-                avgConsumption: vConsumption.length > 0
-                    ? Math.round((vConsumption.reduce((sum, e) => sum + e.consumption!, 0) / vConsumption.length) * 100) / 100
-                    : null,
+                totalCost: round2(vYearEntries.reduce((sum, e) => sum + e.totalCost, 0)),
+                totalDistance: monthly.reduce((sum, m) => sum + m.distance, 0),
+                avgConsumption: vConsumption !== null ? round2(vConsumption) : null,
                 entryCount: vYearEntries.length,
+                monthly,
             };
         });
 
@@ -122,6 +106,7 @@ export async function GET(request: NextRequest) {
             avgPricePerLiter: avgPricePerLiter !== null ? Math.round(avgPricePerLiter * 100) / 100 : null,
             totalEntries: yearEntries.length,
             months,
+            previousDecember,
             vehicleStats,
         });
     } catch (error) {
