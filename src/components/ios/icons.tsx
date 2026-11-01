@@ -90,42 +90,54 @@ export function CloseIcon({ color = "rgba(255,255,255,0.7)", size = 8 }: { color
   );
 }
 
-export function GarageTabIcon({ color }: { color: string }) {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill={color}>
-      <path
-        fillRule="evenodd"
-        d="M3.4 12.1 5 7.6A2.4 2.4 0 0 1 7.3 6h9.4A2.4 2.4 0 0 1 19 7.6l1.6 4.5a2.1 2.1 0 0 1 .9 1.7v3.6a1 1 0 0 1-1 1h-.7v1.1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1.1H7.7v1.1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1.1h-.7a1 1 0 0 1-1-1v-3.6a2.1 2.1 0 0 1 .9-1.7ZM6.2 11.5h11.6l-1.05-3.05a1 1 0 0 0-.95-.65H8.2a1 1 0 0 0-.95.65L6.2 11.5Zm.3 2.4a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm11 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"
-      />
-    </svg>
-  );
+export type TabIconShape = { d: string; evenOdd?: boolean; stroke?: number };
+
+function roundRectPath(x: number, y: number, w: number, h: number, r: number) {
+  const n = (v: number) => +v.toFixed(3);
+  const iw = n(w - 2 * r);
+  const ih = n(h - 2 * r);
+  return `M${n(x + r)} ${y}h${iw}a${r} ${r} 0 0 1 ${r} ${r}v${ih}a${r} ${r} 0 0 1 -${r} ${r}h-${iw}a${r} ${r} 0 0 1 -${r} -${r}v-${ih}a${r} ${r} 0 0 1 ${r} -${r}Z`;
 }
 
-export function DashboardTabIcon({ color }: { color: string }) {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill={color}>
-      <rect x="3.5" y="12" width="4.6" height="8.5" rx="1.3" />
-      <rect x="9.7" y="3.5" width="4.6" height="17" rx="1.3" />
-      <rect x="15.9" y="8" width="4.6" height="12.5" rx="1.3" />
-    </svg>
-  );
-}
+export const TAB_ICON_SHAPES = {
+  garage: [
+    {
+      evenOdd: true,
+      d: "M3.4 12.1 5 7.6A2.4 2.4 0 0 1 7.3 6h9.4A2.4 2.4 0 0 1 19 7.6l1.6 4.5a2.1 2.1 0 0 1 .9 1.7v3.6a1 1 0 0 1-1 1h-.7v1.1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1.1H7.7v1.1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1.1h-.7a1 1 0 0 1-1-1v-3.6a2.1 2.1 0 0 1 .9-1.7ZM6.2 11.5h11.6l-1.05-3.05a1 1 0 0 0-.95-.65H8.2a1 1 0 0 0-.95.65L6.2 11.5Zm.3 2.4a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm11 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z",
+    },
+  ],
+  dashboard: [
+    { d: roundRectPath(3.5, 12, 4.6, 8.5, 1.3) },
+    { d: roundRectPath(9.7, 3.5, 4.6, 17, 1.3) },
+    { d: roundRectPath(15.9, 8, 4.6, 12.5, 1.3) },
+  ],
+  stations: [
+    {
+      evenOdd: true,
+      d: "M6.3 3h6.4A2.3 2.3 0 0 1 15 5.3V19h.2a.9.9 0 0 1 0 1.8H3.8a.9.9 0 0 1 0-1.8H4V5.3A2.3 2.3 0 0 1 6.3 3Zm.9 2.4a.9.9 0 0 0-.9.9v3.2c0 .5.4.9.9.9h4.6a.9.9 0 0 0 .9-.9V6.3a.9.9 0 0 0-.9-.9H7.2Z",
+    },
+    { stroke: 1.7, d: "M15 9.2h1.2a1.4 1.4 0 0 1 1.4 1.4v5.1a1.35 1.35 0 0 0 2.7 0V8.4l-2.1-2.6" },
+  ],
+} satisfies Record<string, TabIconShape[]>;
 
-export function StationsTabIcon({ color }: { color: string }) {
+export function TabIcon({ shapes, size = 26 }: { shapes: TabIconShape[]; size?: number }) {
   return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-      <path
-        fillRule="evenodd"
-        fill={color}
-        d="M6.3 3h6.4A2.3 2.3 0 0 1 15 5.3V19h.2a.9.9 0 0 1 0 1.8H3.8a.9.9 0 0 1 0-1.8H4V5.3A2.3 2.3 0 0 1 6.3 3Zm.9 2.4a.9.9 0 0 0-.9.9v3.2c0 .5.4.9.9.9h4.6a.9.9 0 0 0 .9-.9V6.3a.9.9 0 0 0-.9-.9H7.2Z"
-      />
-      <path
-        d="M15 9.2h1.2a1.4 1.4 0 0 1 1.4 1.4v5.1a1.35 1.35 0 0 0 2.7 0V8.4l-2.1-2.6"
-        stroke={color}
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      {shapes.map((s, i) =>
+        s.stroke ? (
+          <path
+            key={i}
+            d={s.d}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={s.stroke}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path key={i} d={s.d} fill="currentColor" fillRule={s.evenOdd ? "evenodd" : undefined} />
+        )
+      )}
     </svg>
   );
 }
