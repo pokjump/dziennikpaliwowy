@@ -1,6 +1,5 @@
-const CACHE_NAME = 'dzienniczek-paliwowy-v4';
+const CACHE_NAME = 'dzienniczek-paliwowy-v5';
 const urlsToCache = [
-    '/',
     '/manifest.json',
     '/icon-192.svg',
     '/icon-512.svg'
@@ -39,7 +38,14 @@ self.addEventListener('fetch', (event) => {
     }
 
     event.respondWith(
-        fetch(event.request).catch(() => {
+        fetch(event.request).then((response) => {
+            const url = new URL(event.request.url);
+            if (event.request.mode === 'navigate' && url.pathname === '/' && response.ok && !response.redirected) {
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+            }
+            return response;
+        }).catch(() => {
             return caches.match(event.request).then(response => {
                 if (response) {
                     return response;

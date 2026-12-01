@@ -55,3 +55,6 @@ next-env.d.ts
 dzienniczek_db.json
 import.sql
 cloudflare-env.d.ts
+
+# zdjęcia paragonów
+pargaron_baza/

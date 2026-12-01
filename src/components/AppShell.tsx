@@ -128,8 +128,7 @@ export function AppShell({
     try {
       const res = await fetch("/api/fuel-prices");
       setFuelPrices(await res.json());
-    } catch {
-    }
+    } catch {}
   }, []);
 
   const syncOfflineEntries = useCallback(async () => {
@@ -159,8 +158,7 @@ export function AppShell({
             await clearOfflineEntry(entry.id);
             synced++;
           }
-        } catch {
-        }
+        } catch {}
       }
       if (synced > 0) {
         showToast(`Zsynchronizowano ${synced} zapisanych offline tankowań!`);
@@ -170,8 +168,7 @@ export function AppShell({
           return current;
         });
       }
-    } catch {
-    }
+    } catch {}
   }, [showToast, fetchVehicles, fetchVehicleExtras]);
 
   useEffect(() => {
